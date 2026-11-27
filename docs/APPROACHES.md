@@ -9,9 +9,10 @@ Status: **proposals**, apart from what is implemented so far:
 - the data audit (`scripts/data_overview.py`);
 - the boundary checks (`scripts/boundary_checks.py`);
 - the validation harness (`scripts/harness.py`, section 1);
-- the baseline re-scored inside it (`scripts/baseline_cv.py`, section 1.4).
+- tile encoders: the Kather-100K tissue classifier, Phikon and an ImageNet ResNet50 (`scripts/embed_tiles.py`);
+- one notebook per experiment, all using the harness: the baseline re-scored (`notebooks/02_baseline.ipynb`), Phase 2's gate and tissue composition (`notebooks/03_tissue_composition.ipynb`), and the first linear probes on embeddings (`notebooks/04_embedding_probes.ipynb`).
 
-Every approach must follow the rules in `BOUNDARIES.md`.
+What we have measured so far is in `RESULTS.md`. Every approach must follow the rules in `BOUNDARIES.md`.
 
 Contents
 0. What we are optimising
@@ -72,9 +73,9 @@ Every model plugs into the same harness, so numbers stay comparable.
 - Compare methods on the *same* out-of-fold predictions, using a paired bootstrap or the DeLong test, across repeated seeds.
 - Treat differences below about 0.05 as ties. Between tied methods, pick the simpler or more interpretable one.
 
-### 1.4 The harness in code, and the reference numbers
+### 1.4 The harness in code
 
-`scripts/harness.py` implements sections 1.1–1.3; `scripts/baseline_cv.py` is a complete example. A model is one function, and the harness does the rest:
+`scripts/harness.py` implements sections 1.1–1.3. Experiments are notebooks that import it; `notebooks/02_baseline.ipynb` is a complete example. A model is one function, and the harness does the rest:
 
 ```python
 import harness                                   # scripts/harness.py
@@ -82,48 +83,28 @@ import harness                                   # scripts/harness.py
 pat = harness.load_patients()                    # the 265 training patients, in a fixed order
 bags = harness.make_bags(tiles, pat, cols)       # one tile-feature matrix per patient
 
-def fit_predict(bags_tr, y_tr, bags_va):         # everything that learns stays in here (BOUNDARIES.md B5)
+def fit_predict(bags_tr, y_tr, bags_va, groups_tr):  # everything that learns stays in here (BOUNDARIES.md B5)
     ...                                          # return one logit or decision score per validation patient
 
 harness.evaluate("my_model", fit_predict, bags, notes="features, and why")
 harness.compare("baseline_rf_q75", "my_model")  # paired bootstrap on the same folds (section 1.3)
 ```
 
-- `evaluate` prints everything in section 1.2, appends one row to `results/experiments.csv` and saves the out-of-fold scores to `results/oof/<name>.csv`.
+- `groups_tr` holds the training patients' institutions. Use it only to split an inner CV, never as a feature (B6, B9).
+- Ready-made models:
+  - `harness.pooled_logreg`: mean-pool each bag, standardise, class-balanced logistic regression. For a handful of features.
+  - `harness.tuned_logreg`: the same, with the L2 strength chosen by an inner institution-grouped CV. For anything with more than about 5 parameters, such as embeddings (B16). Also pass `frozen=harness.frozen_logreg(bags, y, groups)` to `evaluate`, so the sibling check tests the model we would submit (`BOUNDARIES.md` B4, step 5).
+- `evaluate` prints everything in section 1.2, writes the experiment's row in `results/experiments.csv` and saves the out-of-fold scores to `results/oof/<name>.csv`.
+- `show(name, fit_predict, bags)` prints a logged result without re-running it, after checking that the code reproduces the logged seed-0 scores. `plot_oof(name)` draws the ROC curve and the scores by institution. The notebooks use both, so opening one costs seconds, not the 7–17 minutes of a full evaluation.
 - It raises these flags:
   - `sibling`: |z| ≥ 2 in the sibling check or in its control (B4);
   - `no-signal`: the AUROC does not beat the 95th percentile of permuted runs (B13a);
   - `perm-leak`, `inst-rate`: permuted runs centre above 0.55, globally or within institution (B13a, B13b).
-- Every logged run counts towards the number of configurations we report (B6), so log the failures too. Use `log=False` only while debugging.
+- Every configuration gets its own name and counts towards the number of configurations we report (B6), so log the failures too. Re-running a name replaces its row, so a changed configuration needs a new name. Use `log=False` only while debugging.
 - One evaluation is about 950 fits, mostly the sibling check and the 50 + 50 permutations. For a slow model, debug with `n_perm=0` first; anything we present needs the full run.
 - `python scripts/harness.py` checks the harness itself: it must reproduce `boundary_checks.py` on the colour-only model.
 
-**Reference numbers (Phase 1).** The organisers' Python baseline, re-scored by `scripts/baseline_cv.py`. The re-implementation reproduces the original script's 95 test predictions exactly. Settings: 5 seeds, 50 + 50 permutations, run on the NucBox.
-
-| | Baseline as shipped (5 nuclear + 2 colour features) | Without the 2 colour features |
-|---|---|---|
-| Pooled OOF AUROC (95% CI) | 0.562 (0.48–0.64) | 0.486 (0.40–0.57) |
-| SD over seeds | 0.015 | 0.019 |
-| Colon only / mean per fold | 0.532 / 0.578 | 0.497 / 0.503 |
-| Training AUROC (in-sample) | 1.000 | 1.000 |
-| Per institution: Indivumed, Greater Poland, Roswell Park, IGC, Pittsburgh, Harvard | 0.60, 0.40, 0.51, 0.74, 0.57, 0.49 | 0.55, 0.32, 0.48, 0.68, 0.80, 0.55 |
-| (a) Institution predictability (chance 0.09) | 0.24 | 0.17 |
-| (b) MSS scores across institutions (Kruskal–Wallis) | H 57, p 8e-8, ε² 0.27 | H 37, p 2e-4, ε² 0.18 |
-| (c) Full vs small bags, MSS only / AUROC with bags cut to 20 tiles | 0.34 / 0.530 | 0.33 / 0.476 |
-| (d) Sibling check z (control z) | **−10.4** (+3.8) | **−3.1** (+1.2) |
-| Permuted runs: global mean, 95th percentile / within-institution mean | 0.471, 0.538 / 0.501 | 0.472, 0.537 / 0.461 |
-| Flags | `sibling` | `sibling`, `no-signal` |
-| Runtime | features 2.0 ms per tile on 16 threads (25 s for the training tiles); one fit 0.6 s | same |
-
-The paired difference (as shipped minus without colour) is +0.076, 95% CI −0.027 to +0.187.
-
-What this means:
-- **The baseline barely beats chance, and only through its colour features.** Its AUROC of 0.56 is just above the permutation null's 95th percentile (0.54); colon-only it is 0.53. Without the colour features it is at chance. The paired difference is not significant, but it points the way `DATA.md` section 7.2 predicts.
-- **It memorises institutions.** Its sibling-check z of −10.4 is far beyond the colour-only reference model's −3.8. Even the nuclear features alone fail (−3.1), because thresholding B − R tracks the stain. On the test set this pulls down the colon sites, whose training siblings are rectal and MSS-rich (`BOUNDARIES.md` section 2.1).
-- **It memorises tiles:** training AUROC 1.0 against 0.56 out of fold (B16).
-- **No sign that it uses the bag-size leak.** Cutting every bag to 20 tiles changes the AUROC by −0.03 and −0.01; with pure-noise features, that change has an SD of about 0.07. The low full-vs-small AUROC (0.34) is a site effect: 10 of the 27 small bags come from Greater Poland, whose MSS patients score high. Always read that number next to the per-institution results.
-- **Greater Poland is ranked backwards** (0.40 and 0.32). It is the sibling of test site EI, so it is a first case for the failure-mode analysis.
-- For comparison, the colour-only reference model scores 0.39 on institution predictability, ε² 0.51 on Kruskal–Wallis and z −3.8 / +3.8 on the sibling check (`python scripts/harness.py`).
+**Measured results**, starting with the baseline as the reference, are in `RESULTS.md`.
 
 ---
 
@@ -131,7 +112,7 @@ What this means:
 
 Each family lists the idea, why it should work, how to do it, CPU cost, interpretability and risks. The families combine: a full pipeline is usually **A + B + (C and/or D) + E, validated with F**.
 
-CPU costs below were measured on our laptop (Intel i7-1065G7, 8 threads, fp32, batch 32) for all 17,283 tiles. The NucBox (Ryzen 7 8845HS, 8 cores / 16 threads) should be about 3× faster; that is an estimate, still to be measured.
+CPU costs below were measured on our laptop (Intel i7-1065G7, 8 threads, fp32, batch 32) for all 17,283 tiles. Measured on the NucBox (Ryzen 7 8845HS, 16 threads), ViT-B (Phikon) runs 2.4× faster and ResNet50 3.1× faster (`RESULTS.md` section 5).
 
 | Backbone | Laptop throughput | All tiles, laptop |
 |---|---|---|
@@ -177,6 +158,7 @@ Embeddings are computed **once** and cached; all later modelling runs on the cac
     2. **composition features** per patient: %LYM, %MUC, %DEB, %STR, %NORM. These map one-to-one onto the hallmarks on slide 3 of the brief.
   - Cost: ResNet18 is lighter than ResNet50, roughly 10 min on the laptop. Interpretability: high.
   - Risk: the classifier's own domain shift onto TCGA. Spot-check its calls on our tiles.
+  - **Measured: the TIAToolbox classifier fails this spot-check.** Its calls follow Indivumed's stain, not the tissue (`RESULTS.md` section 3). The embedding-probe route above remains open.
 
 ### C. Handcrafted biological features on tumour tiles
 
@@ -298,17 +280,13 @@ Embeddings are computed **once** and cached; all later modelling runs on the cac
 | Phase | Work | Output |
 |---|---|---|
 | 0 (done) | Data audit and documentation | `docs/`, `derived/`, figures |
-| 1 (done) | Validation harness (section 1). Re-score the baseline inside it, with and without its colour features. | Local reference AUROC and leakage numbers (section 1.4) |
-| 2 | Gate + tissue composition (B1, B2) | Tumour-tile gate; %LYM, %MUC, %DEB… per patient |
+| 1 (done) | Validation harness (section 1). Re-score the baseline inside it, with and without its colour features. | Local reference AUROC and leakage numbers (`RESULTS.md` section 2) |
+| 2 (done; composition failed) | Gate + tissue composition (B1, B2) | Rule gate done. The Kather-100K classifier does not transfer to our tiles, so its composition is unusable (`RESULTS.md` section 3) |
 | 3 | Interpretable features (C2–C4, C7) → E2 → elastic net | **Main interpretable model** |
-| 4 (parallel) | Embeddings (D1, then D2) → linear probe, ABMIL; concept scores (D4) | Performance arm + bridge to biology |
+| 4 (started) | Embeddings (D1, then D2) → linear probe, ABMIL; concept scores (D4) | Performance arm + bridge to biology (`RESULTS.md` section 4) |
 | 5 | Select by repeated grouped CV (ties → simpler). Lock the pipeline, retrain on all training patients, predict test, make figures. | `submission_<TeamName>.csv`, slides |
 
-Suggested roles:
-- **Harness and aggregation:** validation, leakage meter, E-family.
-- **Handcrafted biology:** B and C families.
-- **Embeddings:** D family, NucBox jobs.
-- **Story:** figures, failure-mode montages, slides along the four-part template.
+The team split for phases 3–5 is in `WORKPLAN.md`. It sets out work packages WP0–WP6, the rules for pooling results run on different PCs, and the milestones.
 
 ---
 

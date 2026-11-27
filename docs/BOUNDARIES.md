@@ -82,6 +82,7 @@ How it works:
    Training size and class balance are identical in both settings, so a shift can only come from the siblings.
 3. Run a control: hold out colon codes of institutions with no other code in training (D5, CK, AZ) and swap the same siblings in and out.
 4. **Flag** the model if |z| ≥ 2 in either run. Scores must be on a logit or decision scale.
+5. **Freeze tuned hyperparameters.** For a model that tunes inside `fit_predict`, run the check with the hyperparameters frozen at the values chosen on all training patients, which is the model we would submit (`frozen=` in `harness.evaluate`). Re-tuning in each draw flips the hyperparameters, and the extra spread hides the shift. The Phikon probe reads z −0.2 when re-tuned and **−7.5** when frozen (`RESULTS.md` section 4).
 
 Result on a colour-only reference model (logistic regression on the 8 per-patient colour and sharpness means):
 

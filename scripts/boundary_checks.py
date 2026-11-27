@@ -7,9 +7,11 @@
   permutation_null   AUROC of the whole pipeline under institution-grouped CV with permuted labels,
                      either globally or within institution (BOUNDARIES.md, section 5).
 
-Any approach reuses these with its own fit_predict(X_tr, y_tr, X_va) -> scores; scripts/harness.py
-runs both for every experiment. Run as a script, they check a colour-only
-reference model and a pure-noise control; the output is quoted in BOUNDARIES.md.
+Any approach reuses these with its own fit_predict(X_tr, y_tr, X_va, groups_tr) -> scores, where
+groups_tr (the training patients' institutions) may only be used to split an inner CV, never as a
+feature (BOUNDARIES.md B6, B9); scripts/harness.py runs both for every experiment. Run as a
+script, they check a colour-only reference model and a pure-noise control; the output is quoted in
+BOUNDARIES.md.
 
 Usage (from the project root, about 10 s on 8 threads):
 
@@ -34,7 +36,7 @@ CONTROL_HELD = ["D5", "CK", "AZ"]              # colon codes of institutions wit
 COLOUR = ["mean_r", "mean_g", "mean_b", "h_mean", "e_mean", "h_p90", "background_frac", "sharpness"]
 
 
-def sibling_check(fit_predict, X, y, codes, held=SIBLING_HELD, siblings=SIBLINGS, n_draws=200, seed=0):
+def sibling_check(fit_predict, X, y, codes, groups, held=SIBLING_HELD, siblings=SIBLINGS, n_draws=200, seed=0):
     """Shift of the mean held-out score caused by keeping `siblings` in training.
 
     The reference is training without the siblings. The null is training with the siblings but
@@ -45,14 +47,14 @@ def sibling_check(fit_predict, X, y, codes, held=SIBLING_HELD, siblings=SIBLINGS
     rng = np.random.default_rng(seed)
     va, sib = np.isin(codes, held), np.isin(codes, siblings)
     rest = ~va & ~sib
-    without = fit_predict(X[rest], y[rest], X[va]).mean()
+    without = fit_predict(X[rest], y[rest], X[va], groups[rest]).mean()
     pos, neg = np.flatnonzero(rest & (y == 1)), np.flatnonzero(rest & (y == 0))
     kept = np.empty(n_draws)
     for i in range(n_draws):
         tr = ~va
         tr[rng.choice(pos, y[sib].sum(), replace=False)] = False
         tr[rng.choice(neg, (y[sib] == 0).sum(), replace=False)] = False
-        kept[i] = fit_predict(X[tr], y[tr], X[va]).mean()
+        kept[i] = fit_predict(X[tr], y[tr], X[va], groups[tr]).mean()
     shift = kept.mean() - without
     return {"shift": shift, "z": shift / kept.std(), "n": int(va.sum()), "pos": int(y[va].sum())}
 
@@ -60,7 +62,7 @@ def sibling_check(fit_predict, X, y, codes, held=SIBLING_HELD, siblings=SIBLINGS
 def grouped_oof_auroc(fit_predict, X, y, groups, seed=0, n_splits=5):
     s = np.zeros(len(y))
     for tr, va in StratifiedGroupKFold(n_splits, shuffle=True, random_state=seed).split(X, y, groups):
-        s[va] = fit_predict(X[tr], y[tr], X[va])
+        s[va] = fit_predict(X[tr], y[tr], X[va], groups[tr])
     return roc_auc_score(y, s)
 
 
@@ -81,7 +83,7 @@ def permutation_null(fit_predict, X, y, groups, within_groups=False, n_perm=50, 
     return aucs
 
 
-def colour_model(X_tr, y_tr, X_va):
+def colour_model(X_tr, y_tr, X_va, groups_tr=None):
     m = make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=1000))
     return m.fit(X_tr, y_tr).decision_function(X_va)
 
@@ -95,8 +97,8 @@ if __name__ == "__main__":
                     "pure noise (control)": np.random.default_rng(0).normal(size=(len(y), len(COLOUR)))}
     results = {}
     for name, X in feature_sets.items():
-        sib = sibling_check(colour_model, X, y, codes)
-        ctrl = sibling_check(colour_model, X, y, codes, held=CONTROL_HELD)
+        sib = sibling_check(colour_model, X, y, codes, groups)
+        ctrl = sibling_check(colour_model, X, y, codes, groups, held=CONTROL_HELD)
         real = np.mean([grouped_oof_auroc(colour_model, X, y, groups, seed=s) for s in range(5)])
         glob = permutation_null(colour_model, X, y, groups)
         within = permutation_null(colour_model, X, y, groups, within_groups=True)

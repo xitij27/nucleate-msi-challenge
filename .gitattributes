@@ -1,0 +1,2 @@
+# Teammates log experiments on their own PCs; union keeps everyone's new ledger rows (docs/WORKPLAN.md 2.1)
+results/experiments.csv merge=union
