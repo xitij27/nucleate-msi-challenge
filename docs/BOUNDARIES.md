@@ -126,7 +126,7 @@ How to read the result:
   - the best of 20 independent configurations beats its true AUROC by about 0.075 on average (the expected maximum of 20 standard normals is 1.87 SE);
   - correlated configurations inflate less, but the bias is always upward.
 - Rules:
-  1. Keep an **experiment ledger** (`experiments.csv` or similar). Log every configuration run with its CV result, not only the winners. That count goes on the slides.
+  1. Keep an **experiment ledger**: `results/experiments.csv`, which `harness.evaluate` appends to (`scripts/harness.py`). Log every configuration run with its CV result, not only the winners. That count goes on the slides.
   2. The number we present for the final pipeline comes from **nested CV**: an inner institution-grouped CV chooses the configuration inside each outer training fold (Varma & Simon 2006).
   3. Where nested CV is too expensive, write "selected on the same CV" next to the number.
 

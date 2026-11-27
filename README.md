@@ -44,7 +44,13 @@ nucleate-hackathon/
 │   └── summary.json              every headline number + integrity checks
 ├── scripts/
 │   ├── data_overview.py          data audit: checks, statistics, figures
-│   └── boundary_checks.py        sibling check + permutation controls (docs/BOUNDARIES.md)
+│   ├── group_by_patient.py       one tile folder per patient (inside the git-ignored data folder)
+│   ├── boundary_checks.py        sibling check + permutation controls (docs/BOUNDARIES.md)
+│   ├── harness.py                validation harness: grouped CV, leakage meter, ledger (docs/APPROACHES.md 1)
+│   └── baseline_cv.py            the organisers' baseline re-scored inside the harness
+├── results/
+│   ├── experiments.csv           experiment ledger: one row per configuration run (BOUNDARIES.md B6)
+│   └── oof/                      out-of-fold scores of each experiment, for paired comparisons
 ├── participant_starter_kit/      organisers' data, baselines (Python, R), example submission
 ├── Imaging_Track_MSI_Challenge_Draft.pptx
 └── requirements-lock.txt         exact package versions of .venv
@@ -86,6 +92,15 @@ Then rebuild the environment there with the two commands above.
 
 ```bash
 .venv/bin/python -I scripts/data_overview.py      # about 45 s; rewrites derived/ and docs/figures/
+```
+
+## Validate a model
+
+Every model goes through `scripts/harness.py`. You write one `fit_predict` function, and `harness.evaluate` reports the CV AUROC, the leakage meter, the sibling check and the permutation controls, and logs the run to `results/experiments.csv`. How to plug in a model: `docs/APPROACHES.md`, section 1.4.
+
+```bash
+.venv/bin/python -I scripts/harness.py            # self-check against boundary_checks.py, about 10 s
+.venv/bin/python -I scripts/baseline_cv.py        # Phase 1: the baseline re-scored, about 17 min on the NucBox
 ```
 
 ## Rules we follow

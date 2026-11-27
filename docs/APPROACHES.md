@@ -5,7 +5,13 @@ This document lists the approaches we are considering and how we will judge them
 - institution overlap between train and test;
 - confounding between site, stain and colon/rectum.
 
-Status: **proposals; nothing is implemented yet** apart from the data audit (`scripts/data_overview.py`) and the boundary checks (`scripts/boundary_checks.py`). Every approach must follow the rules in `BOUNDARIES.md`.
+Status: **proposals**, apart from what is implemented so far:
+- the data audit (`scripts/data_overview.py`);
+- the boundary checks (`scripts/boundary_checks.py`);
+- the validation harness (`scripts/harness.py`, section 1);
+- the baseline re-scored inside it (`scripts/baseline_cv.py`, section 1.4).
+
+Every approach must follow the rules in `BOUNDARIES.md`.
 
 Contents
 0. What we are optimising
@@ -44,42 +50,11 @@ Every model plugs into the same harness, so numbers stay comparable.
 - Repeat with 5–10 seeds and report the mean and spread.
 - Optional extra: leave-one-institution-out for the large institutions (Indivumed, Greater Poland, Michigan, Roswell Park, IGC).
 - Indivumed alone holds 95 of 265 patients, so one fold is dominated by it. That is realistic; do not "fix" it.
-
-```python
-import numpy as np, pandas as pd
-from sklearn.model_selection import StratifiedGroupKFold
-from sklearn.metrics import roc_auc_score
-
-pat = pd.read_csv("derived/patients.csv")
-train = pat[pat.split == "train"].reset_index(drop=True)
-y = (train.label == "MSIMUT").astype(int).to_numpy()
-groups = train.institution.to_numpy()
-colon = (train.tcga_project == "COAD").to_numpy()
-
-def oof_scores(fit_predict, X, seeds=range(5), n_splits=5):
-    """fit_predict(X_tr, y_tr, X_va) -> scores for X_va.
-    Everything that learns from data (scalers, PCA, k-means, stain references,
-    feature selection, thresholds) must happen INSIDE fit_predict."""
-    out = np.zeros((len(seeds), len(y)))
-    for i, seed in enumerate(seeds):
-        cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-        for tr, va in cv.split(X, y, groups):
-            out[i, va] = fit_predict(X[tr], y[tr], X[va])
-    return out
-
-def report(scores, n_boot=2000):
-    auc = [roc_auc_score(y, s) for s in scores]
-    auc_colon = [roc_auc_score(y[colon], s[colon]) for s in scores]
-    s, rng, boot = scores.mean(0), np.random.default_rng(0), []
-    for _ in range(n_boot):                       # patient bootstrap
-        idx = rng.integers(0, len(y), len(y))
-        if 0 < y[idx].sum() < len(idx):
-            boot.append(roc_auc_score(y[idx], s[idx]))
-    return {"auroc": np.mean(auc), "sd_over_seeds": np.std(auc),
-            "ci95": np.percentile(boot, [2.5, 97.5]), "auroc_colon_only": np.mean(auc_colon)}
-```
+- Implemented as `oof_scores` in `scripts/harness.py`. How to plug a model in: section 1.4.
 
 ### 1.2 What to report for every experiment
+
+`harness.evaluate` computes all of these. For item 5 it logs the runtime on whichever machine runs it, so run the final pipeline on both.
 
 1. **Pooled out-of-fold AUROC** with a patient-bootstrap 95% CI. Scores from all folds are pooled before computing AUROC, which mirrors how the test set is scored.
 2. **Colon-only AUROC.** It shows the signal is not just "recognise rectal sites" (24.1% vs 2.7% MSI).
@@ -96,6 +71,59 @@ def report(scores, n_boot=2000):
 - With 48 positives, a pooled cross-validated AUROC around 0.75 has a standard error of about 0.04. The test AUROC (about 19 positives) has a standard error of about 0.07.
 - Compare methods on the *same* out-of-fold predictions, using a paired bootstrap or the DeLong test, across repeated seeds.
 - Treat differences below about 0.05 as ties. Between tied methods, pick the simpler or more interpretable one.
+
+### 1.4 The harness in code, and the reference numbers
+
+`scripts/harness.py` implements sections 1.1–1.3; `scripts/baseline_cv.py` is a complete example. A model is one function, and the harness does the rest:
+
+```python
+import harness                                   # scripts/harness.py
+
+pat = harness.load_patients()                    # the 265 training patients, in a fixed order
+bags = harness.make_bags(tiles, pat, cols)       # one tile-feature matrix per patient
+
+def fit_predict(bags_tr, y_tr, bags_va):         # everything that learns stays in here (BOUNDARIES.md B5)
+    ...                                          # return one logit or decision score per validation patient
+
+harness.evaluate("my_model", fit_predict, bags, notes="features, and why")
+harness.compare("baseline_rf_q75", "my_model")  # paired bootstrap on the same folds (section 1.3)
+```
+
+- `evaluate` prints everything in section 1.2, appends one row to `results/experiments.csv` and saves the out-of-fold scores to `results/oof/<name>.csv`.
+- It raises these flags:
+  - `sibling`: |z| ≥ 2 in the sibling check or in its control (B4);
+  - `no-signal`: the AUROC does not beat the 95th percentile of permuted runs (B13a);
+  - `perm-leak`, `inst-rate`: permuted runs centre above 0.55, globally or within institution (B13a, B13b).
+- Every logged run counts towards the number of configurations we report (B6), so log the failures too. Use `log=False` only while debugging.
+- One evaluation is about 950 fits, mostly the sibling check and the 50 + 50 permutations. For a slow model, debug with `n_perm=0` first; anything we present needs the full run.
+- `python scripts/harness.py` checks the harness itself: it must reproduce `boundary_checks.py` on the colour-only model.
+
+**Reference numbers (Phase 1).** The organisers' Python baseline, re-scored by `scripts/baseline_cv.py`. The re-implementation reproduces the original script's 95 test predictions exactly. Settings: 5 seeds, 50 + 50 permutations, run on the NucBox.
+
+| | Baseline as shipped (5 nuclear + 2 colour features) | Without the 2 colour features |
+|---|---|---|
+| Pooled OOF AUROC (95% CI) | 0.562 (0.48–0.64) | 0.486 (0.40–0.57) |
+| SD over seeds | 0.015 | 0.019 |
+| Colon only / mean per fold | 0.532 / 0.578 | 0.497 / 0.503 |
+| Training AUROC (in-sample) | 1.000 | 1.000 |
+| Per institution: Indivumed, Greater Poland, Roswell Park, IGC, Pittsburgh, Harvard | 0.60, 0.40, 0.51, 0.74, 0.57, 0.49 | 0.55, 0.32, 0.48, 0.68, 0.80, 0.55 |
+| (a) Institution predictability (chance 0.09) | 0.24 | 0.17 |
+| (b) MSS scores across institutions (Kruskal–Wallis) | H 57, p 8e-8, ε² 0.27 | H 37, p 2e-4, ε² 0.18 |
+| (c) Full vs small bags, MSS only / AUROC with bags cut to 20 tiles | 0.34 / 0.530 | 0.33 / 0.476 |
+| (d) Sibling check z (control z) | **−10.4** (+3.8) | **−3.1** (+1.2) |
+| Permuted runs: global mean, 95th percentile / within-institution mean | 0.471, 0.538 / 0.501 | 0.472, 0.537 / 0.461 |
+| Flags | `sibling` | `sibling`, `no-signal` |
+| Runtime | features 2.0 ms per tile on 16 threads (25 s for the training tiles); one fit 0.6 s | same |
+
+The paired difference (as shipped minus without colour) is +0.076, 95% CI −0.027 to +0.187.
+
+What this means:
+- **The baseline barely beats chance, and only through its colour features.** Its AUROC of 0.56 is just above the permutation null's 95th percentile (0.54); colon-only it is 0.53. Without the colour features it is at chance. The paired difference is not significant, but it points the way `DATA.md` section 7.2 predicts.
+- **It memorises institutions.** Its sibling-check z of −10.4 is far beyond the colour-only reference model's −3.8. Even the nuclear features alone fail (−3.1), because thresholding B − R tracks the stain. On the test set this pulls down the colon sites, whose training siblings are rectal and MSS-rich (`BOUNDARIES.md` section 2.1).
+- **It memorises tiles:** training AUROC 1.0 against 0.56 out of fold (B16).
+- **No sign that it uses the bag-size leak.** Cutting every bag to 20 tiles changes the AUROC by −0.03 and −0.01; with pure-noise features, that change has an SD of about 0.07. The low full-vs-small AUROC (0.34) is a site effect: 10 of the 27 small bags come from Greater Poland, whose MSS patients score high. Always read that number next to the per-institution results.
+- **Greater Poland is ranked backwards** (0.40 and 0.32). It is the sibling of test site EI, so it is a first case for the failure-mode analysis.
+- For comparison, the colour-only reference model scores 0.39 on institution predictability, ε² 0.51 on Kruskal–Wallis and z −3.8 / +3.8 on the sibling check (`python scripts/harness.py`).
 
 ---
 
@@ -270,7 +298,7 @@ Embeddings are computed **once** and cached; all later modelling runs on the cac
 | Phase | Work | Output |
 |---|---|---|
 | 0 (done) | Data audit and documentation | `docs/`, `derived/`, figures |
-| 1 | Validation harness (section 1). Re-score the baseline inside it, with and without its colour features. | Local reference AUROC and leakage numbers |
+| 1 (done) | Validation harness (section 1). Re-score the baseline inside it, with and without its colour features. | Local reference AUROC and leakage numbers (section 1.4) |
 | 2 | Gate + tissue composition (B1, B2) | Tumour-tile gate; %LYM, %MUC, %DEB… per patient |
 | 3 | Interpretable features (C2–C4, C7) → E2 → elastic net | **Main interpretable model** |
 | 4 (parallel) | Embeddings (D1, then D2) → linear probe, ABMIL; concept scores (D4) | Performance arm + bridge to biology |

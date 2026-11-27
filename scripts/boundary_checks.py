@@ -7,8 +7,8 @@
   permutation_null   AUROC of the whole pipeline under institution-grouped CV with permuted labels,
                      either globally or within institution (BOUNDARIES.md, section 5).
 
-Any approach reuses these with its own fit_predict(X_tr, y_tr, X_va) -> scores (the signature of
-the harness in docs/APPROACHES.md, section 1.1). Run as a script, they check a colour-only
+Any approach reuses these with its own fit_predict(X_tr, y_tr, X_va) -> scores; scripts/harness.py
+runs both for every experiment. Run as a script, they check a colour-only
 reference model and a pure-noise control; the output is quoted in BOUNDARIES.md.
 
 Usage (from the project root, about 10 s on 8 threads):
