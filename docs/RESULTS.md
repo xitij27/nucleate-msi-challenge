@@ -8,6 +8,7 @@ Contents
 3. Phase 2: tile gate and tissue composition
 4. Phase 4: linear probes on frozen embeddings
 5. Encoder runtimes
+6. Location prior (separate analysis, not image-only)
 
 ---
 
@@ -22,6 +23,13 @@ Institution-grouped CV, 5 seeds, 50 + 50 permutations. The sibling check (`BOUND
 | `tissue_lym_muc_deb` | Lymphocyte, mucin and debris shares from the Kather-100K classifier | 0.589 (0.50–0.69) | 0.569 | **+0.53** (+48.2) | +0.04 (+4.0) | `sibling` |
 | `probe_phikon` | Mean Phikon embedding, tuned logistic regression | **0.784** (0.72–0.86) | 0.788 | −0.21 (−7.5) | +0.21 (+3.8) | `sibling` |
 | `probe_resnet50` | Mean ImageNet ResNet50 embedding, tuned logistic regression | 0.734 (0.66–0.82) | 0.732 | −0.00 (−0.0) | +0.04 (+0.7) | none |
+
+Separate analysis, **not image-only** (section 6; `BOUNDARIES.md` B15): the same image models plus a fixed colon/rectum offset.
+
+| Experiment | What | AUROC (95% CI) | Colon only | Sibling shift (z) | Control shift (z) | Flags |
+|---|---|---|---|---|---|---|
+| `locprior_phikon` | `probe_phikon` + location prior | 0.828 (0.77–0.90) | 0.788 | −0.12 (−7.5) | +0.12 (+3.8) | `sibling` |
+| `locprior_glmm` | `wp7_glmm` (Phikon, institution random intercept) + location prior | **0.834** (0.77–0.90) | 0.800 | −0.05 (−1.3) | +0.15 (+3.3) | `sibling` (control) |
 
 What we know so far:
 - **Frozen embeddings carry real MSI signal.** Phikon reaches 0.78 and an ImageNet ResNet50 0.73, both far above the baseline (paired differences +0.22 and +0.17), in colon patients alone and inside every institution.
@@ -168,3 +176,41 @@ Measured on the NucBox (Ryzen 7 8845HS, 16 threads, fp32, batch 32) for all 17,2
 - The ResNet50 figure was measured on 64 tiles with the machine to itself. The full run shared the CPU with a probe and logged 15 tiles per second (19 min).
 - Times include PNG decoding. 16 torch threads were about 10% faster than torch's default of 8.
 - The probes themselves are cheap: one fit on all 265 patients takes 1–3 s, and a full harness evaluation about 7 min.
+
+---
+
+## 6. Location prior (separate analysis, not image-only)
+
+Script: `scripts/location_prior.py glmm|phikon`. This uses metadata, so it is a separately labelled analysis (`BOUNDARIES.md` B15, `APPROACHES.md` section 4.1). The image-only numbers above stay the main result. Whether the submission may use it is still open: ask the organisers.
+
+**Idea.** MSI is rare in rectal cancer: 2 of 74 rectal training patients (2.7%) against 46 of 191 in colon (24.1%). The site code gives the organ, so it is known for every test patient (75 colon, 20 rectal). AUROC has no threshold, so "a separate threshold for rectum" amounts to shifting every rectal score by one constant before the pooled ranking.
+
+**Method, fixed before scoring.** The image model's score (a logit) plus, for rectal patients, the log odds ratio of MSI between rectum and colon in the training patients of the current fit:
+
+`offset = logit(p_rectum) − logit(p_colon)`, with `p = (MSI + 0.5) / (patients + 1)`
+
+- Nothing is tuned. Jeffreys smoothing keeps the offset finite in folds without a rectal MSI patient. On all 265 training patients it is −2.23 (unsmoothed −2.44).
+- Separate models or thresholds per organ are not possible: 2 rectal positives cannot be fitted.
+- In the harness, each bag carries one constant column that marks the organ. The wrapper strips it before the image model sees the bag, so subsampling, the sibling check and the permutation controls see the same model. With the same image model it reproduces the logged colon scores to 1e-6.
+
+| | `locprior_phikon` | `locprior_glmm` |
+|---|---|---|
+| Image-only model, AUROC | `probe_phikon` 0.784 | `wp7_glmm` 0.791 |
+| Pooled OOF AUROC with prior (95% CI) | 0.828 (0.77–0.90) | **0.834** (0.77–0.90) |
+| Paired difference vs image-only (95% CI) | +0.044 (+0.002 to +0.077) | +0.043 (+0.005 to +0.076) |
+| Colon only / mean per fold / training | 0.788 / 0.856 / 0.934 | 0.800 / 0.856 / 0.928 |
+| Per institution: Indivumed, Greater Poland, Roswell Park, IGC, Pittsburgh, Harvard | 0.89, 0.75, 0.84, 0.91, 0.89, 0.84 | 0.88, 0.79, 0.83, 0.90, 0.86, 0.82 |
+| (b) MSS scores across institutions, ε² (image-only) | 0.59 (0.41) | 0.53 (0.24) |
+| (c) AUROC with bags cut to 20 tiles | 0.791 | 0.826 |
+| (d) Sibling check: shift in score SD, z (control) | −0.12, z −7.5 (+0.12, z +3.8) | −0.05, z −1.3 (+0.15, z +3.3) |
+| Permuted runs: global mean, 95th percentile | 0.504, 0.592 | 0.505, 0.598 |
+
+`locprior_glmm` minus `locprior_phikon`: +0.006, paired 95% CI −0.009 to +0.015, a tie.
+
+What this means:
+- **The prior adds about +0.044 AUROC to both models.** The gain is below our 0.05 tie threshold, but the paired CI excludes zero for both, and it needs no tuning.
+- **It works by ranking rectal MSS patients lower.** Their mean percentile among all scores falls from about 0.44 to 0.14. Colon-only AUROC is unchanged by construction.
+- **It should help more on the test set than in CV.** The rectal test codes (EI, CL, CI) belong to institutions whose colon codes, with MSI rates of 20–38%, are in training. Institution memory would push those rectal patients up (`BOUNDARIES.md` section 2.1). The prior pushes them down.
+- **The leakage meter reads differently here.** Per-institution AUROC and Kruskal–Wallis ε² rise because the offset falls on rectal site codes only, so institutions with rectal codes shift as a block. This is the intended organ effect, not new institution memory. The sibling check holds only colon codes out, so the offset does not touch it: the shifts in score units equal the image-only ones, and the score SD grows with the offset. The `sibling` flag on `locprior_glmm` comes from the control (z +3.3), as for `wp7_glmm`.
+- **The rectal-only ranking is not informative.** With 2 rectal positives it is noise. It also moves slightly, because the offset differs between folds.
+- **Limitation.** The training prevalence is a strong prior for 20 test patients. If a test rectal patient is MSI, the prior pushes it down as well. At 2.7% we expect about 0.5 of 20.
