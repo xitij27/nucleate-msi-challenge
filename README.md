@@ -13,7 +13,7 @@ The challenge is to predict, **for each patient**, the probability that a colore
 | [`docs/APPROACHES.md`](docs/APPROACHES.md) | How we will validate (institution-grouped CV, leakage meter), the catalogue of approaches A–F with costs and risks, decisions to make early, and the roadmap |
 | [`docs/BOUNDARIES.md`](docs/BOUNDARIES.md) | Binding rules every approach must follow (splitting, leakage, shortcuts, overfitting, test-set use), the sibling check and permutation controls, and a per-experiment checklist |
 | [`docs/RESULTS.md`](docs/RESULTS.md) | What we have measured so far: every experiment's CV AUROC and leakage checks, and what each one taught us |
-| [`docs/WORKPLAN.md`](docs/WORKPLAN.md) | The remaining work as packages that teammates run on their own PCs, and how their results pool into one ledger |
+| [`docs/WORKPLAN.md`](docs/WORKPLAN.md) | The remaining experiments as packages that teammates run on their own PCs, and how their results pool into one ledger |
 | `Imaging_Track_MSI_Challenge_Draft.pptx` | The organisers' brief (8 slides) |
 
 ## Key facts from the data audit

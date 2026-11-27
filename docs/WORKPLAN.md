@@ -1,8 +1,9 @@
-# Work plan: the remaining work, split for parallel execution
+# Work plan: the remaining experiments, split for parallel execution
 
-This plan splits the remaining work into work packages (WP0–WP6) that team members run on their own PCs. Results pool through git: every package logs to the same ledger with the same folds, so any two experiments can be compared directly. `RESULTS.md` section 1 says where we stand.
+This plan splits the remaining experiments into work packages (WP0–WP6) that team members run on their own PCs. Results pool through git: every package logs to the same ledger with the same folds, so any two experiments can be compared directly. `RESULTS.md` section 1 says where we stand.
 
 - Status: **proposal**, to agree at kickoff. Fill in names and times in section 5.
+- Scope: experiments only. Predicting the test set, the submission and the slides are planned later.
 - Every package follows `BOUNDARIES.md`. This document adds only the rules for working in parallel (section 2).
 
 Contents
@@ -93,7 +94,7 @@ Among candidates, the highest AUROC wins. Differences below 0.05 are ties, and t
 
 ### 2.5 The test set
 
-Only WP6 predicts the test set, once, with the locked pipeline (B20). No other notebook writes test predictions.
+No package predicts the test set. That happens once, after these experiments, with the locked pipeline (B20).
 
 ---
 
@@ -105,8 +106,7 @@ Only WP6 predicts the test set, once, with the locked pipeline (B20). No other n
    - `cache/kather100k.npz`, `cache/phikon.npz` and `cache/resnet50.npz` (200 MB);
    - `cache/external/crc_val_he_7k/` (public, CC BY 4.0), for WP4.
 3. Move the bag-building cell of notebook 04 into `scripts/harness.py` as one function, for example `gated_bags(encoder)`: the B1-gated training tiles of `cache/<encoder>.npz`, aligned with `load_patients()`. Use it in notebook 04. WP1, WP2, WP4 and WP5 then all build bags from the same tiles.
-4. Ask the organisers whether the submitted CSV may use the colon/rectum location (`APPROACHES.md` section 4, item 1).
-5. Gated models: WP2 and WP4 request access today with their own Hugging Face accounts (UNI, H0-mini, CONCH). Approval can take a day.
+4. Gated models: WP2 and WP4 request access today with their own Hugging Face accounts (UNI, H0-mini, CONCH). Approval can take a day.
 
 ---
 
@@ -142,7 +142,7 @@ Answers Q1. Needs `cache/phikon.npz` and `cache/resnet50.npz`. Notebook `05_site
    - Fit one tuned probe on each encoder, and average their standardised scores with equal weights, so nothing extra is tuned.
 4. `wp1_phikon_meansd`: the per-patient mean and SD of the embedding (E2). The SD measures heterogeneity (C7). Check `auroc_sub20`, because an SD over fewer tiles is noisier.
 
-Done when either the best configuration meets the candidate rule (section 2.4) at an AUROC within 0.05 of Phikon's 0.784, or we know that removing the institution costs the signal. Either answer is a slide.
+Done when either the best configuration meets the candidate rule (section 2.4) at an AUROC within 0.05 of Phikon's 0.784, or we know that removing the institution costs the signal. A negative answer is a result too.
 
 ### WP2. New pathology encoders (heavy; the NucBox or the strongest PC)
 
@@ -194,7 +194,7 @@ Answers Q3. Needs only the data. Tile features go in `scripts/bio_features.py`; 
 5. `wp3_bio_til`: lymphocyte density alone, unpenalised, one parameter. How far does the strongest single hallmark go?
 6. `wp3_bio_lgbm` (optional): a shallow LightGBM on the same features, with SHAP.
 
-Done when `wp3_bio_enet` is logged with its coefficient signs and leakage meter. Its institution predictability should sit far below Phikon's 0.81 (raw colour: 0.32). Even at an AUROC of 0.65–0.70, a clean, sign-correct model is the biology half of the story. Hand-off: `derived/tile_bio.csv` for WP4 (step 5) and WP6 (failure modes).
+Done when `wp3_bio_enet` is logged with its coefficient signs and leakage meter. Its institution predictability should sit far below Phikon's 0.81 (raw colour: 0.32). Even at an AUROC of 0.65–0.70, a clean, sign-correct model is worth keeping as our interpretable arm. Hand-off: `derived/tile_bio.csv` for WP4 (step 5) and WP6 (failure modes).
 
 ### WP4. Tissue map and named concepts (medium; any PC)
 
@@ -217,9 +217,9 @@ Answers Q4. Needs `cache/phikon.npz` and the Kather validation tiles (`cache/ext
    - Per tile, take the softmax over the prompts; per patient, take the mean. Fit a logistic regression on the named concepts: `wp4_concepts_plip`.
    - PLIP was trained on pathology images posted on Twitter; whether any come from TCGA is unknown, so declare that (B11).
    - CONCH (gated, with its own package) replaces PLIP if access arrives.
-5. Bridge figures for the slides: correlate the Phikon tile scores with WP3's lymphocyte density and with the tissue map. The linear probe scores single tiles directly (notebook 04).
+5. **Does the probe read the hallmarks?** Correlate the Phikon tile scores with WP3's lymphocyte density and with the tissue map. The linear probe scores single tiles directly (notebook 04).
 
-Done when the tissue probe has passed or failed its spot-check and the concept model is logged. Either way, the montages go into the failure-mode story.
+Done when the tissue probe has passed or failed its spot-check and the concept model is logged.
 
 ### WP5. Aggregation beyond the mean (medium; long background runs)
 
@@ -240,7 +240,7 @@ Answers Q5. Needs `cache/phikon.npz` (and `cache/resnet50.npz`). Notebook `09_ag
 
 Done when both are logged and compared with `probe_phikon` (`harness.compare`). With 48 positives, a tie with the linear probe is the expected outcome, and a tie favours the simpler probe.
 
-### WP6. Integration, final pipeline, submission and slides (light compute; continuous)
+### WP6. Integration and final selection (light compute; continuous)
 
 Answers Q6. Owns the shared files (section 2.2). Notebook `10_final.ipynb`.
 
@@ -248,21 +248,15 @@ Answers Q6. Owns the shared files (section 2.2). Notebook `10_final.ipynb`.
    - pull and run the duplicate-name check;
    - `harness.compare` the new result with `probe_phikon` and `probe_resnet50`;
    - copy the package's findings into `RESULTS.md`: the summary table in section 1, and the details in one section per package.
-2. **Test-prediction code.**
-   - Retrain the locked pipeline on all 265 training patients and score all 95 test patients from their B1-gated tiles. Every test patient must get a score; a patient with no gated tile uses all its tiles.
-   - Write `submission_<TeamName>.csv`. Assert that it has 95 unique `patient_id`s matching `test_metadata.csv`, and no missing values.
-   - Test the plumbing on the organisers' baseline. Its test predictions are already known (`RESULTS.md` section 2), so this is not a look at the test set.
-3. **Location prior** as a separate, clearly labelled analysis (`APPROACHES.md` section 4, item 1). It goes into the CSV only if the organisers allow it.
-4. **Pre-specify** at M3 (B19). Write the pipeline, the primary metric, the candidate rule (section 2.4) and the required checks into `docs/PRESPEC.md`, and commit it before the final run.
-5. **Nested CV** of the final choice (B6), `wp6_final_nested`:
+2. **Location prior** (`APPROACHES.md` section 4, item 1), `wp6_location_prior`: a separate, clearly labelled analysis of how much colon/rectum location adds to the best image-only model in CV.
+3. **Pre-specify** at M3 (B19). Write the pipeline, the primary metric, the candidate rule (section 2.4) and the required checks into `docs/PRESPEC.md`, and commit it before the nested-CV run.
+4. **Nested CV** of the final choice (B6), `wp6_final_nested`:
    - a `fit_predict` that, inside each outer training fold, picks among the finalists (at most one per package) by an inner institution-grouped CV and the rule of section 2.4, then predicts;
-   - run it with the full permutation controls around the whole pipeline, selection included (B13). This is the number on the slides.
-6. **Failure modes** (`APPROACHES.md` F):
+   - run it with the full permutation controls around the whole pipeline, selection included (B13). This is our headline CV estimate.
+5. **Failure modes** (`APPROACHES.md` F):
    - the final model's out-of-fold false positives and false negatives, with tile montages, explained with WP3's features;
    - Greater Poland, which the baseline ranks backwards and which is the sibling of test site EI;
    - small bags.
-7. **Predict the test set once** (B20). Inspect the scores by test site without adjusting them (B21). Time the final pipeline end to end on the 15 W laptop.
-8. **Slides** along the four-part template, with figures from WP3 and WP4.
 
 ---
 
@@ -284,7 +278,7 @@ Give WP2 the machine with the most cores. WP3 and WP5 come next, for the paralle
 |---|---|---|---|
 | Lead (section 3) | everyone | the pushed repository, the team drive, `harness.gated_bags` | WP0 |
 | WP2 | WP1, WP4, WP5 | `cache/<encoder>.npz` of a better encoder | one optional re-run each |
-| WP3 | WP4, WP6 | `derived/tile_bio.csv` | bridge figures, failure modes |
+| WP3 | WP4, WP6 | `derived/tile_bio.csv` | tile-score correlations, failure modes |
 | every package | WP6 | one nominated finalist (its ledger name), by M3 | nested CV |
 
 ### 5.3 Milestones
@@ -297,7 +291,6 @@ Fill in the times at kickoff.
 | M2 First results | | every package has pushed at least one full, logged configuration |
 | M3 Freeze | | every package has nominated at most one finalist; the pre-specification is pushed; after this, no new configurations except WP6's |
 | M4 Lock | | nested CV has run; the final pipeline is chosen by the pre-specified rule |
-| M5 Submit | | the test set is predicted once, the CSV is checked, the slides are done |
 
 ---
 

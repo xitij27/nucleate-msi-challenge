@@ -286,7 +286,7 @@ Embeddings are computed **once** and cached; all later modelling runs on the cac
 | 4 (started) | Embeddings (D1, then D2) → linear probe, ABMIL; concept scores (D4) | Performance arm + bridge to biology (`RESULTS.md` section 4) |
 | 5 | Select by repeated grouped CV (ties → simpler). Lock the pipeline, retrain on all training patients, predict test, make figures. | `submission_<TeamName>.csv`, slides |
 
-The team split for phases 3–5 is in `WORKPLAN.md`. It sets out work packages WP0–WP6, the rules for pooling results run on different PCs, and the milestones.
+The experiments of phases 3–5 are split into work packages in `WORKPLAN.md`, with the rules for pooling results run on different PCs and the milestones.
 
 ---
 
