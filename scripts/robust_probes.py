@@ -137,6 +137,7 @@ def dann(bags_tr, y_tr, bags_va, groups_tr, C=None):
     import torch
     from torch import nn
 
+    torch.set_num_threads(1)  # the thread count of the logged run; threaded sums change the last digits
     sc = StandardScaler().fit(pool_mean(bags_tr))
     X = torch.tensor(sc.transform(pool_mean(bags_tr)), dtype=torch.float32)
     Xv = torch.tensor(sc.transform(pool_mean(bags_va)), dtype=torch.float32)
@@ -233,15 +234,23 @@ TABPFN_PCS, TABPFN_ESTIMATORS = 32, 4
 
 
 def tabpfn(bags_tr, y_tr, bags_va, groups_tr, C=None):
+    import torch
     from tabpfn import TabPFNClassifier
     from tabpfn.constants import ModelVersion
 
-    sc = StandardScaler().fit(pool_mean(bags_tr))
-    pca = PCA(TABPFN_PCS, random_state=0).fit(sc.transform(pool_mean(bags_tr)))
-    X, Xv = (pca.transform(sc.transform(pool_mean(b))) for b in (bags_tr, bags_va))
-    m = TabPFNClassifier.create_default_for_version(ModelVersion.V2, device="cpu", random_state=0,
-                                                     n_estimators=TABPFN_ESTIMATORS).fit(X, y_tr)
-    p = np.clip(m.predict_proba(Xv)[:, 1], 1e-6, 1 - 1e-6)
+    from threadpoolctl import threadpool_limits
+
+    # TabPFN turns last-digit differences in its input into score changes of up to 0.2 logit: the BLAS thread
+    # count alone (1 vs 3, through the PCA) does it. Fix the threads at the logged run's 3 for BLAS and torch,
+    # or harness.show cannot reproduce it on another machine.
+    torch.set_num_threads(3)
+    with threadpool_limits(3, user_api="blas"):
+        sc = StandardScaler().fit(pool_mean(bags_tr))
+        pca = PCA(TABPFN_PCS, random_state=0).fit(sc.transform(pool_mean(bags_tr)))
+        X, Xv = (pca.transform(sc.transform(pool_mean(b))) for b in (bags_tr, bags_va))
+        m = TabPFNClassifier.create_default_for_version(ModelVersion.V2, device="cpu", random_state=0,
+                                                         n_estimators=TABPFN_ESTIMATORS).fit(X, y_tr)
+        p = np.clip(m.predict_proba(Xv)[:, 1], 1e-6, 1 - 1e-6)
     return np.log(p / (1 - p)), None
 
 
