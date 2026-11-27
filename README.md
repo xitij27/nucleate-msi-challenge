@@ -11,6 +11,7 @@ The challenge is to predict, **for each patient**, the probability that a colore
 |---|---|
 | [`docs/DATA.md`](docs/DATA.md) | What the data is: where it comes from, files and schema, integrity checks, the site and institution structure, what the images look like, a biology primer, pitfalls, and the provided baselines |
 | [`docs/APPROACHES.md`](docs/APPROACHES.md) | How we will validate (institution-grouped CV, leakage meter), the catalogue of approaches A–F with costs and risks, decisions to make early, and the roadmap |
+| [`docs/BOUNDARIES.md`](docs/BOUNDARIES.md) | Binding rules every approach must follow (splitting, leakage, shortcuts, overfitting, test-set use), the sibling check and permutation controls, and a per-experiment checklist |
 | `Imaging_Track_MSI_Challenge_Draft.pptx` | The organisers' brief (8 slides) |
 
 ## Key facts from the data audit
@@ -34,6 +35,7 @@ nucleate-hackathon/
 ├── docs/
 │   ├── DATA.md                   dataset documentation
 │   ├── APPROACHES.md             validation protocol + approach catalogue + roadmap
+│   ├── BOUNDARIES.md             binding rules against leakage, shortcuts and overfitting
 │   └── figures/                  charts and tile montages (event-internal, do not publish)
 ├── reference/
 │   └── tcga_tss_codes.csv        site code → institution, colon/rectum (curated from GDC)
@@ -41,7 +43,8 @@ nucleate-hackathon/
 │   ├── tiles.csv  patients.csv  sites.csv  institutions.csv
 │   └── summary.json              every headline number + integrity checks
 ├── scripts/
-│   └── data_overview.py          data audit: checks, statistics, figures
+│   ├── data_overview.py          data audit: checks, statistics, figures
+│   └── boundary_checks.py        sibling check + permutation controls (docs/BOUNDARIES.md)
 ├── participant_starter_kit/      organisers' data, baselines (Python, R), example submission
 ├── Imaging_Track_MSI_Challenge_Draft.pptx
 └── requirements-lock.txt         exact package versions of .venv

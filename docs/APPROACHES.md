@@ -5,7 +5,7 @@ This document lists the approaches we are considering and how we will judge them
 - institution overlap between train and test;
 - confounding between site, stain and colon/rectum.
 
-Status: **proposals; nothing is implemented yet** apart from the data audit (`scripts/data_overview.py`).
+Status: **proposals; nothing is implemented yet** apart from the data audit (`scripts/data_overview.py`) and the boundary checks (`scripts/boundary_checks.py`). Every approach must follow the rules in `BOUNDARIES.md`.
 
 Contents
 0. What we are optimising
@@ -88,6 +88,7 @@ def report(scores, n_boot=2000):
    - (a) **Institution predictability** of the feature set: balanced accuracy of a logistic regression that predicts institution (institutions with ≥ 8 patients). Compare it with chance (0.09) and with raw colour statistics (0.32).
    - (b) **Residual site effect in the scores:** Kruskal–Wallis test of out-of-fold scores across institutions, MSS patients only.
    - (c) **Bag-size check:** AUROC of the scores against `n_tiles` within MSS patients, and the AUROC change when every bag is subsampled to 20 tiles.
+   - (d) **Sibling check:** does training on an institution's other-organ code shift its held-out scores? This is the test-set structure, which grouped CV cannot see (`BOUNDARIES.md` section 2).
 5. **CPU runtime** end to end, on the 15 W laptop and on the NucBox.
 
 ### 1.3 Noise floor
@@ -291,6 +292,8 @@ Suggested roles:
 4. Fit every learned step inside training folds. Never tune on the test set.
 5. Output exactly one row per test patient (95 rows); every patient gets a score, including small or fully gated bags.
 6. Keep the data and tile images inside the event.
+
+The full set of rules, with the evidence behind each and a per-experiment checklist, is in `BOUNDARIES.md`.
 
 ---
 
