@@ -1,0 +1,23 @@
+institution,train_codes,test_codes,train_patients,train_msi,test_patients,train_mss
+Albert Einstein,,3L,0,0,1,0
+Asterand,F5,F4,8,0,15,8
+Baylor,QG,,2,1,0,1
+Candler,NH,,7,1,0,6
+Chicago,QL,,1,0,0,1
+Christiana,AF,A6,10,0,26,10
+Cureline,EF,AM,1,0,2,1
+Greater Poland,D5,EI,25,5,15,20
+Harvard,CK,CL,13,5,3,8
+IGC,"AD, AH",,15,5,0,10
+ILSBio,"CA, DT",,9,0,0,9
+Indivumed,"AA, AG",,95,16,0,79
+Kansas,WS,,1,1,0,0
+MSKCC,DC,CM,12,1,31,11
+Mary Bird Perkins,4N,,1,0,0,1
+Med. Coll. Georgia,SS,,1,0,0,1
+Michigan,"DM, DY",,21,0,0,21
+Pittsburgh,AZ,CI,14,3,2,11
+Roswell Park,"G4, G5",,17,7,0,10
+Sao Paulo,5M,,3,1,0,2
+St. Joseph's,AU,,2,1,0,1
+UNC,AY,,7,1,0,6

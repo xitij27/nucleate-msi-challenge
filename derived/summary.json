@@ -1,0 +1,285 @@
+{
+  "checks": {
+    "train_columns": [
+      "image_id",
+      "patient_id",
+      "hospital_site",
+      "label"
+    ],
+    "test_columns": [
+      "image_id",
+      "patient_id",
+      "hospital_site"
+    ],
+    "image_id_unique": true,
+    "one_site_per_patient": true,
+    "site_equals_barcode_field": true,
+    "image_id_prefix_is_patient_id": true,
+    "one_label_per_train_patient": true,
+    "label_values": [
+      "MSIMUT",
+      "MSS"
+    ],
+    "patients_in_both_splits": [],
+    "sites_in_both_splits": [],
+    "sites_missing_from_tss_map": [],
+    "listed_but_missing_on_disk": 0,
+    "on_disk_but_not_listed": 0,
+    "tile_numbers_contiguous_within_patient": true,
+    "tile_numbers_global_and_sorted_by_patient_id": true,
+    "image_sizes": {
+      "(224, 224)": 17283
+    },
+    "image_modes": {
+      "RGB": 17283
+    },
+    "exact_duplicate_tiles": 0,
+    "exact_duplicate_groups_spanning_patients": 0
+  },
+  "counts": {
+    "train_tiles": 12690,
+    "test_tiles": 4593,
+    "train_patients": 265,
+    "test_patients": 95,
+    "train_msi_patients": 48,
+    "train_mss_patients": 217,
+    "train_msi_tiles": 2400,
+    "train_mss_tiles": 10290,
+    "train_sites": 26,
+    "test_sites": 8,
+    "train_institutions": 21,
+    "test_institutions": 8
+  },
+  "tiles_per_patient": {
+    "train": {
+      "min": 6,
+      "median": 50.0,
+      "mean": 47.8868,
+      "max": 50,
+      "n_below_50": 27,
+      "n_below_20": 8,
+      "smallest": [
+        [
+          "TCGA-D5-6920",
+          6
+        ],
+        [
+          "TCGA-D5-6898",
+          7
+        ],
+        [
+          "TCGA-AD-6899",
+          10
+        ],
+        [
+          "TCGA-D5-6539",
+          10
+        ],
+        [
+          "TCGA-D5-6922",
+          12
+        ]
+      ]
+    },
+    "test": {
+      "min": 7,
+      "median": 50.0,
+      "mean": 48.3474,
+      "max": 50,
+      "n_below_50": 5,
+      "n_below_20": 3,
+      "smallest": [
+        [
+          "TCGA-CI-6622",
+          7
+        ],
+        [
+          "TCGA-EI-6917",
+          10
+        ],
+        [
+          "TCGA-EI-7004",
+          17
+        ],
+        [
+          "TCGA-A6-2681",
+          24
+        ],
+        [
+          "TCGA-A6-2671",
+          35
+        ]
+      ]
+    }
+  },
+  "msi_by_project_train": {
+    "COAD": {
+      "patients": 191,
+      "msi": 46,
+      "rate": 0.2408
+    },
+    "READ": {
+      "patients": 74,
+      "msi": 2,
+      "rate": 0.027
+    }
+  },
+  "test_patients_by_project": {
+    "COAD": 75,
+    "READ": 20
+  },
+  "expected_test_msi_if_train_rates": 18.6034,
+  "auroc_standard_error_at_0.75": {
+    "test": 0.0691,
+    "train_cv_pooled": 0.0431
+  },
+  "institution_overlap": {
+    "test_institutions_seen_in_train": [
+      "Asterand",
+      "Christiana",
+      "Cureline",
+      "Greater Poland",
+      "Harvard",
+      "MSKCC",
+      "Pittsburgh"
+    ],
+    "test_institutions_new": [
+      "Albert Einstein"
+    ]
+  },
+  "low_information_tiles": {
+    "background_frac_gt_0.5": 107,
+    "background_frac_gt_0.25": 3416
+  },
+  "colour_outliers": {
+    "failure": {
+      "tiles": 17,
+      "patients": 13,
+      "by_split": {
+        "train": 14,
+        "test": 3
+      },
+      "by_label": {
+        "MSS": 13,
+        "test": 3,
+        "MSIMUT": 1
+      },
+      "by_site": {
+        "F5": 6,
+        "AA": 3,
+        "DM": 2,
+        "F4": 2,
+        "AF": 1,
+        "AG": 1,
+        "SS": 1,
+        "A6": 1
+      }
+    },
+    "suspect": {
+      "tiles": 29,
+      "patients": 20,
+      "by_split": {
+        "train": 25,
+        "test": 4
+      },
+      "by_label": {
+        "MSS": 21,
+        "MSIMUT": 4,
+        "test": 4
+      },
+      "by_site": {
+        "AA": 8,
+        "DM": 7,
+        "AG": 3,
+        "D5": 3,
+        "DY": 2,
+        "F5": 2,
+        "F4": 2,
+        "3L": 1,
+        "CM": 1
+      }
+    }
+  },
+  "small_bags_by_site": {
+    "D5": 10,
+    "AG": 5,
+    "AA": 4,
+    "AD": 3,
+    "A6": 2,
+    "CA": 2,
+    "EI": 2,
+    "AF": 1,
+    "AH": 1,
+    "CI": 1,
+    "DM": 1
+  },
+  "patient_auroc_ntiles_vs_label": 0.5622,
+  "eta2_by_site_train_tiles": {
+    "mean_r": 0.1253,
+    "mean_g": 0.1044,
+    "mean_b": 0.1353,
+    "h_mean": 0.1566,
+    "e_mean": 0.0316,
+    "h_p90": 0.1742,
+    "background_frac": 0.0691,
+    "sharpness": 0.2145
+  },
+  "eta2_by_institution_train_tiles": {
+    "mean_r": 0.1249,
+    "mean_g": 0.1035,
+    "mean_b": 0.1347,
+    "h_mean": 0.156,
+    "e_mean": 0.0294,
+    "h_p90": 0.1715,
+    "background_frac": 0.0675,
+    "sharpness": 0.213
+  },
+  "patient_auroc_colour_vs_label": {
+    "mean_r": {
+      "raw": 0.6022,
+      "centred_within_institution": 0.5512,
+      "colon_only": 0.5543
+    },
+    "mean_g": {
+      "raw": 0.5897,
+      "centred_within_institution": 0.5484,
+      "colon_only": 0.5607
+    },
+    "mean_b": {
+      "raw": 0.5492,
+      "centred_within_institution": 0.5114,
+      "colon_only": 0.5118
+    },
+    "h_mean": {
+      "raw": 0.39,
+      "centred_within_institution": 0.4298,
+      "colon_only": 0.4378
+    },
+    "e_mean": {
+      "raw": 0.4218,
+      "centred_within_institution": 0.4581,
+      "colon_only": 0.4118
+    },
+    "h_p90": {
+      "raw": 0.3882,
+      "centred_within_institution": 0.405,
+      "colon_only": 0.4186
+    },
+    "background_frac": {
+      "raw": 0.5238,
+      "centred_within_institution": 0.4868,
+      "colon_only": 0.4648
+    },
+    "sharpness": {
+      "raw": 0.532,
+      "centred_within_institution": 0.503,
+      "colon_only": 0.4876
+    }
+  },
+  "institution_fingerprint": {
+    "institutions_with_8plus_patients": 11,
+    "patients": 239,
+    "balanced_accuracy": 0.3167,
+    "chance": 0.0909
+  }
+}

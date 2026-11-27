@@ -1,0 +1,22 @@
+# Event data: the organisers' tiles and metadata must not be redistributed outside the event.
+# Each teammate copies the starter-kit data folder here locally (see README, "Getting the data").
+participant_starter_kit/data/
+
+# Local Python environment (rebuild it from requirements-lock.txt)
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Large intermediate outputs (embeddings, caches, model weights)
+cache/
+embeddings/
+*.npy
+*.npz
+*.pt
+*.pth
+
+# Office / editor lock and temp files
+.~lock.*#
+*~
+.DS_Store
