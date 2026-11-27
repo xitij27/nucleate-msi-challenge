@@ -1,0 +1,14 @@
+,0
+tum_lymph_clustered_mean,-0.39294498152222784
+tum_oth_large_frac_mean,-0.24668213105124018
+comp_lymph_region_frac,-0.12233487766349917
+tum_debris_frac_mean,-0.08044261602179775
+tum_oth_area_cv_mean,-0.0565881450196001
+tum_n_lumen_mean,0.0016465370175287525
+het_tiletype_entropy,0.015132966767353723
+frac_mucinous,0.07631295693160216
+frac_tumour_solid,0.10937475829299045
+frac_tumour_lymphrich,0.15388852964994146
+comp_mucin_frac,0.16092057785499198
+pool_lymph_per_epi_mm2,0.2112173743737483
+pool_lymph_per_tissue_mm2,0.3244828659528909

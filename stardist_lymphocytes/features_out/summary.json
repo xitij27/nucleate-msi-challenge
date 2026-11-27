@@ -1,0 +1,33 @@
+{
+ "best": {
+  "features": "bio",
+  "model": "enet",
+  "auroc_mean": 0.7376920122887866,
+  "auroc_sd": 0.022117398714813594,
+  "auroc_seedavg": 0.749615975422427,
+  "ci_lo": 0.6593189440993789,
+  "ci_hi": 0.8339109070201507,
+  "within_AA": 0.744927536231884,
+  "within_D5": 0.8,
+  "within_G4": 0.7936507936507937,
+  "within_AZ": 0.8181818181818181,
+  "within_CK": 0.8500000000000001,
+  "within_AD": 0.8666666666666667
+ },
+ "compact": [
+  "pool_lymph_per_epi_mm2",
+  "pool_lymph_per_tissue_mm2",
+  "frac_tumour_lymphrich",
+  "tum_lymph_clustered_mean",
+  "comp_lymph_region_frac",
+  "comp_mucin_frac",
+  "frac_mucinous",
+  "frac_tumour_solid",
+  "tum_n_lumen_mean",
+  "tum_oth_area_cv_mean",
+  "tum_oth_large_frac_mean",
+  "tum_debris_frac_mean",
+  "het_tiletype_entropy"
+ ],
+ "n_bio": 116
+}
