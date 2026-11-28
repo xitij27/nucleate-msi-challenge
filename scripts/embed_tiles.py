@@ -7,6 +7,9 @@
   phikon      768-d embedding per tile (CLS token). owkin/phikon: a ViT-B/16 trained self-supervised on about
               40M TCGA tiles, without labels. It has seen our test images: declare it (BOUNDARIES.md B11).
   resnet50    2048-d ImageNet ResNet50 features per tile: the "does pathology pretraining help?" control (D1).
+  uni         1024-d embedding per tile (CLS token). MahmoodLab/UNI: a ViT-L/16 trained self-supervised
+              (DINOv2) on about 100M tiles from Mass-100K (MGH, BWH, GTEx); its pretraining EXCLUDES TCGA, no
+              labels used (B11). Gated on Hugging Face: request access, then `huggingface-cli login` (WP2).
 
 Writes cache/<encoder>.npz with image_id (all 17,283 tiles, in derived/tiles.csv order), X (tiles x d) and
 cols (column names). `--check DIR` instead scores kather100k on a folder of class subfolders, such as the
@@ -18,6 +21,7 @@ Usage (from the project root; NucBox times):
   .venv/bin/python -I scripts/embed_tiles.py kather100k
   .venv/bin/python -I scripts/embed_tiles.py phikon
   .venv/bin/python -I scripts/embed_tiles.py resnet50
+  .venv/bin/python -I scripts/embed_tiles.py uni --device mps     # Apple Silicon GPU; cuda also works
 """
 from __future__ import annotations
 
@@ -75,17 +79,25 @@ def resnet50():
     return m.eval(), IMAGENET, None
 
 
-ENCODERS = {"kather100k": kather100k, "phikon": phikon, "resnet50": resnet50}
+def uni():
+    import timm
+
+    # model card: timm 'hf-hub:MahmoodLab/uni', ImageNet normalisation, 224 px input (our tiles need no resizing)
+    m = timm.create_model("hf-hub:MahmoodLab/uni", pretrained=True, init_values=1e-5, dynamic_img_size=True)
+    return m.eval(), IMAGENET, None
 
 
-def encode(model, norm, paths, batch=32):
-    mean, std = (torch.tensor(v, dtype=torch.float32).view(1, 3, 1, 1) for v in norm)
+ENCODERS = {"kather100k": kather100k, "phikon": phikon, "resnet50": resnet50, "uni": uni}
+
+
+def encode(model, norm, paths, batch=32, device="cpu"):
+    mean, std = (torch.tensor(v, dtype=torch.float32).view(1, 3, 1, 1).to(device) for v in norm)
     out, t0 = [], time.time()
     with torch.inference_mode():
         for i in range(0, len(paths), batch):
             x = np.stack([np.asarray(Image.open(p).convert("RGB")) for p in paths[i:i + batch]])
-            x = (torch.from_numpy(x).permute(0, 3, 1, 2).float() / 255 - mean) / std
-            out.append(model(x).numpy())
+            x = (torch.from_numpy(x).permute(0, 3, 1, 2).float().to(device) / 255 - mean) / std
+            out.append(model(x).float().cpu().numpy())
             if (i // batch) % 50 == 0:
                 done = i + len(x)
                 print(f"  {done}/{len(paths)} tiles, {done / (time.time() - t0):.1f} img/s", flush=True)
@@ -96,23 +108,28 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("encoder", choices=ENCODERS)
     ap.add_argument("--check", metavar="DIR", help="score kather100k on DIR/<class>/*.tif instead")
+    ap.add_argument("--device", default="cpu", help="cpu (default, reproduces the cached files), mps or cuda")
     args = ap.parse_args()
     torch.set_num_threads(os.cpu_count())  # all hardware threads: about 10% faster than torch's default here
     model, norm, cols = ENCODERS[args.encoder]()
-    print(f"{args.encoder}: {torch.get_num_threads()} torch threads", flush=True)
+    if args.device != "cpu":
+        model = model.to(args.device) if isinstance(model, nn.Module) else model
+        assert isinstance(model, nn.Module), f"--device {args.device} is not wired up for {args.encoder}"
+    print(f"{args.encoder}: {torch.get_num_threads()} torch threads, device {args.device}", flush=True)
 
     if args.check:
         assert args.encoder == "kather100k", "--check needs a tissue classifier"
         files = sorted(glob(os.path.join(args.check, "*", "*.tif")))
         truth = np.array([os.path.basename(os.path.dirname(f)) for f in files])
-        P, _ = encode(model, norm, files)
+        P, _ = encode(model, norm, files, device=args.device)
         pred = np.array(KATHER_CLASSES)[P.argmax(1)]
         print(f"\naccuracy {np.mean(pred == truth):.3f} on {len(files)} images\n")
         print(pd.crosstab(pd.Series(truth, name="true"), pd.Series(pred, name="predicted")))
         return
 
     tiles = pd.read_csv("derived/tiles.csv")
-    X, seconds = encode(model, norm, [os.path.join(DATA, f"images_{s}", f) for s, f in zip(tiles.split, tiles.image_id)])
+    X, seconds = encode(model, norm, [os.path.join(DATA, f"images_{s}", f) for s, f in zip(tiles.split, tiles.image_id)],
+                        device=args.device)
     cols = cols or [f"{args.encoder}_{i}" for i in range(X.shape[1])]
     os.makedirs("cache", exist_ok=True)
     np.savez(f"cache/{args.encoder}.npz", image_id=tiles.image_id.to_numpy(str), X=X, cols=np.array(cols))
