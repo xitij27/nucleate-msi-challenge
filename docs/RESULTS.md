@@ -10,6 +10,7 @@ Contents
 5. Encoder runtimes
 6. Location prior (separate analysis, not image-only)
 7. Less white space
+8. Stain test-time augmentation and aggregation beyond the mean (WP2 step 4, WP5)
 
 ---
 
@@ -24,6 +25,9 @@ Institution-grouped CV, 5 seeds, 50 + 50 permutations. The sibling check (`BOUND
 | `tissue_lym_muc_deb` | Lymphocyte, mucin and debris shares from the Kather-100K classifier | 0.589 (0.50–0.69) | 0.569 | **+0.53** (+48.2) | +0.04 (+4.0) | `sibling` |
 | `probe_phikon` | Mean Phikon embedding, tuned logistic regression | **0.784** (0.72–0.86) | 0.788 | −0.21 (−7.5) | +0.21 (+3.8) | `sibling` |
 | `probe_resnet50` | Mean ImageNet ResNet50 embedding, tuned logistic regression | 0.734 (0.66–0.82) | 0.732 | −0.00 (−0.0) | +0.04 (+0.7) | none |
+| `wp2_phikon_hedtta` | `probe_phikon` on embeddings averaged over 4 HED-jittered copies per tile (section 8) | 0.777 (0.69–0.86) | 0.792 | −0.15 (−9.1) | +0.13 (+4.0) | `sibling` |
+| `wp5_phenotypes_k8` | Shares of each patient's tiles in 8 k-means clusters of Phikon embeddings (section 8) | 0.597 (0.49–0.69) | 0.594 | −0.00 (−2.9) | +0.00 (+1.6) | `sibling` (z only) |
+| `wp5_abmil_phikon` | Gated attention-MIL on Phikon tile embeddings (section 8) | 0.800 (0.73–0.88) | 0.802 | −0.24 (−7.1) | +0.17 (+2.4) | `sibling` |
 
 Separate analysis, **not image-only** (section 6; `BOUNDARIES.md` B15): the same image models plus a fixed colon/rectum offset.
 
@@ -175,6 +179,7 @@ Measured on the NucBox (Ryzen 7 8845HS, 16 threads, fp32, batch 32) for all 17,2
 | Kather-100K ResNet18 | 9 class probabilities | 101 | 9.9 | 2.9 min | – |
 | Phikon (ViT-B/16) | 768 numbers | 13.3 | 75 | 22 min | 2.4× (laptop ViT-B: 5.6/s) |
 | ImageNet ResNet50 | 2,048 numbers | about 40 | about 25 | about 7 min | 3.1× (laptop: 12.9/s) |
+| Phikon, 4 HED-jittered copies | 768 numbers | 1.9 | 517 | 2 h 29 min | – (shared the CPU with a 2 h harness run; about 90 min alone) |
 
 - The ResNet50 figure was measured on 64 tiles with the machine to itself. The full run shared the CPU with a probe and logged 15 tiles per second (19 min).
 - Times include PNG decoding. 16 torch threads were about 10% faster than torch's default of 8.
@@ -245,3 +250,31 @@ What this means:
 - **No effect, in either direction.** AUROC, institution predictability, site effect and sibling shift stay where they were, to within about ±0.01 AUROC and a few hundredths of a score SD.
 - **Phikon's institution memory does not come from the amount of white space.** It must sit in the tissue pixels themselves: stain, scanner and section thickness. White space is a site fingerprint in the raw statistics, but the embeddings hardly use it.
 - **Decision:** keep the B1 gate (> 50%) and the plain mean. Pixel-level masking of white ViT patches (re-encoding with patch tokens) is not worth the re-encoding, given that the tile-level variants show nothing.
+
+---
+
+## 8. Stain test-time augmentation and aggregation beyond the mean (WP2 step 4, WP5)
+
+Notebooks: `notebooks/06_new_encoders.ipynb` (after `scripts/embed_tiles.py phikon --hed-tta 4`) and `notebooks/09_aggregation.ipynb` (models in `scripts/mil.py`). Each configuration was fixed before its run. WP2's gated encoders (UNI, H0-mini, hibou-b) wait for Hugging Face access, so step 4 ran on Phikon, the plan's fallback.
+
+- **`wp2_phikon_hedtta` (A3).** Each tile's Phikon embedding is averaged over 4 copies with random HED stain jitter (Tellez et al. 2019), then the `probe_phikon` recipe. The jitter strength is σ = 0.1, not their "light" 0.05: 0.05 moves a tile's mean colour by an SD of 0.015–0.02, half the spread of the institutions' mean colours (0.03–0.04), and averaging can only blur colour differences as wide as the jitter.
+- **`wp5_phenotypes_k8` (E3).** k-means (k = 8) on the training fold's tile embeddings; each patient becomes its cluster shares; tuned logistic regression.
+- **`wp5_abmil_phikon` (E4).** Gated attention-MIL: 64 hidden units, dropout 0.25, weight decay 1e-4, the mean of 5 initialisations, epochs (at most 30) by early stopping on an inner institution-grouped split. Before the logged run, the learning rate went from 1e-3 to 1e-4: on the inner split of one training fold, 1e-3 peaked at epoch 2 and then overfitted, while 1e-4 stayed flat from epoch 5 to 50. No outer-fold score had been computed.
+
+| | AUROC (95% CI) | Paired vs `probe_phikon` (95% CI) | Colon only | 20 tiles | (a) Inst. predictability | (b) KW ε² | Sibling shift (z) | Control shift (z) | One CV |
+|---|---|---|---|---|---|---|---|---|---|
+| `probe_phikon` (reference) | 0.784 (0.72–0.86) | – | 0.788 | 0.739 | 0.81 | 0.41 | −0.21 (−7.5) | +0.21 (+3.8) | 23 s |
+| `wp2_phikon_hedtta` | 0.777 (0.69–0.86) | −0.007 (−0.045 to +0.019) | 0.792 | 0.784 | 0.80 | 0.45 | −0.15 (−9.1) | +0.13 (+4.0) | 7 s |
+| `wp5_phenotypes_k8` | 0.597 (0.49–0.69) | **−0.187** (−0.290 to −0.115) | 0.594 | 0.612 | (0.81) | 0.42 | −0.00 (−2.9) | +0.00 (+1.6) | 65 s |
+| `wp5_abmil_phikon` | **0.800** (0.73–0.88) | +0.016 (−0.040 to +0.059) | 0.802 | 0.783 | (0.81) | 0.14 | −0.24 (−7.1) | +0.17 (+2.4) | 708 s |
+
+Meter (a) reads the mean embeddings, so for the two WP5 models (in brackets) it describes Phikon, not the model. Permutation controls pass for all three (global means 0.50–0.51, within-institution means 0.49–0.52). The one-CV times of the WP5 models were measured while the HED encoding shared the CPU.
+
+What this means:
+- **Stain jitter does not remove Phikon's institution memory.** Institution predictability stays at 0.80 and the sibling check still flags it; the AUROC ties. With section 7, this rules out white space and stain colour as the carriers. Whatever Phikon recognises sits in tissue texture, sharpness or scanner cues. A3 costs 4 times the encoding for nothing and is dropped.
+- **Aggregation beyond the mean does not help with 48 positives**, as WP5 expected. The cluster shares lose most of the signal. Attention-MIL ties the mean at 30 times the cost, keeps the same institution memory (−0.24 score SD) and reaches a training AUROC of 0.97. WP5 nominates no finalist; the mean-embedding probe stays.
+- **The phenotypes' `sibling` flag is a technicality.** Their shift is −0.0007 score SD, far inside the candidate rule's ±0.10. C is tuned to its floor (1e-4), so scores barely move between draws and even that shift reaches z −2.9.
+- **The clusters are readable** (notebook 09 montage; by eye, not a pathologist's reading). The most MSIMUT-leaning cluster is non-glandular (stroma, inflammatory cells, debris): 23% of an MSIMUT patient's tiles against 10% of an MSS patient's. Normal crypts and well-formed glands lean MSS. WP3 and WP4 can test this with numbers.
+- **Leads for WP2 that need no login:**
+  - Phikon at about 2× upsampling, since our tiles are about 1.1 µm/px and Phikon learned at 0.5 µm/px (`DATA.md` 3.2).
+  - The open encoders on branch `luis-cluster-comparison` (kaiko ViT-B/8, Midnight). That branch's own pipeline reports 0.84 and 0.86; neither has run through this harness yet.
