@@ -168,10 +168,20 @@ How to read the result:
 | Status | Examples |
 |---|---|
 | Allowed | ImageNet weights. The NCT-CRC-HE-100K tissue classifier (non-TCGA patients). UNI (pretraining excludes TCGA). |
-| Allowed, but declare it | Self-supervised models pretrained on TCGA images without labels, such as Phikon. They have seen our test images. |
-| Banned | Any model trained or fine-tuned on TCGA labels for MSI, MMR, TMB or hypermutation, BRAF, MLH1 methylation or consensus molecular subtype (CMS1 is the MSI-immune subtype). Kather's MSI models. Public MSI labels of any kind. |
+| Allowed, but declare it | Self-supervised models pretrained on TCGA images without labels, such as Phikon. They have seen our test images. Labelled cohorts without TCGA patients, under the conditions below. |
+| Banned | Any model trained or fine-tuned on TCGA labels for MSI, MMR, TMB or hypermutation, BRAF, MLH1 methylation or consensus molecular subtype (CMS1 is the MSI-immune subtype). Kather's MSI models. Public MSI or MMR labels of TCGA patients, from any source (B22). |
 
 For each external model, record in the ledger: its training data, whether TCGA was included, and whether labels were used. This is a light version of Kapoor & Narayanan's "model info sheet".
+
+**Labelled cohorts without TCGA patients**, such as SurGen (`external/README.md`), may be used once the organisers agree, under these conditions:
+- **No TCGA patients.** Record how the cohort's independence from TCGA is known.
+- **Comparable specimens.** Use FFPE primary tumours only, as in TCGA-CRC-DX. Frozen sections (the public CPTAC-COAD slides) and metastases are a different domain. Record how the label was measured (MMR immunohistochemistry, PCR or sequencing): TCGA's `MSIMUT` also counts hypermutated tumours.
+- **The challenge's tiling, as far as we know it,** fixed before any label is looked at: about 1.1 µm/px, 224 px, Macenko normalisation to a reference tile from our training data, tumour tiles only, and at most 50 random tiles per patient from a fixed seed.
+- **One role per patient.**
+  - As *external validation*, the locked pipeline scores those patients once, as in B20.
+  - As *extra training data*, those patients join every training fold as their own institution group and never enter a validation fold. Out-of-fold AUROC, the leakage meter and the sibling check then still describe TCGA patients only.
+  - To do both, split the cohort by patient before the first run.
+- Every run with external data counts towards B6. Its ledger notes name the cohort, the label's definition and the role.
 
 ---
 
@@ -265,7 +275,7 @@ Every ledger entry answers these. Anything presented must answer all of them.
 | Were the features listed before their label association was looked at? | B7 |
 | Does any step use test images? Is it mirrored in CV? | B8 |
 | Are the inputs image-only, with no counts and size-invariant pooling? | B9, B10 |
-| Are external models declared, with no TCGA MSI-related labels? | B11 |
+| Are external models and data declared, with no TCGA MSI-related labels? For a labelled external cohort: which role, and are its specimens and labels comparable? | B11 |
 | Leakage meter and sibling check: pass or flag? | B4, B12 |
 | Permutation controls (for the final pipeline and anything presented)? | B13 |
 | Colon-only and per-institution AUROC? | B15 |
