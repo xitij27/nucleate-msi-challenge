@@ -22,7 +22,8 @@ Contents
 4. Decisions to make early
 5. Roadmap and team split
 6. Hard rules
-7. References
+7. Major approaches not yet tried (28 November)
+8. References
 
 ---
 
@@ -303,7 +304,85 @@ The full set of rules, with the evidence behind each and a per-experiment checkl
 
 ---
 
-## 7. References
+## 7. Major approaches not yet tried (28 November)
+
+### 7.1 What is covered
+
+Across `main` and the branches `luis-cluster-comparison`, `luis-stardist-lymphocytes` and `miguel`, the team has tried
+most of the standard toolbox:
+
+| Axis | Tried |
+|---|---|
+| Representation | Phikon and ImageNet ResNet50 (`main`); Midnight, kaiko ViT-B/8, ViT-S/16 and ViT-L/14, Phikon-v2, Lunit ViT-S/8, CTransPath and PLIP, at 1× and 2× scale (branch) |
+| Named biology | 17 handcrafted features, elastic net 0.69 (WP3); TIL density alone 0.61; StarDist lymphocyte and tissue features 0.77 (branch); texture 0.60; tissue composition 0.54–0.59; PLIP zero-shot concepts 0.60 |
+| Stain and site | HED and flip/rotation test-time augmentation; LDA site removal (A5), CORAL, DANN, INLP, an institution random intercept (GLMM), ComBat, per-site standardisation |
+| Tiles | the B1 gate, less white space, tumour-tile selection |
+| Aggregation and models | mean, mean + SD, quantiles, k-means phenotypes, attention and top-k MIL, a tile-level probe, pseudo-bags, TabPFN, nested Bayesian tuning, ensembles, an end-to-end CNN |
+| Validation | nested model selection (branch: 0.817 honest against 0.866 naive); the location prior, as a separate analysis |
+
+Most of these change the method on top of one representation. On `main`, the Phikon variants that keep the mean
+embedding span 0.75–0.81: ties, given the noise floor of section 1.3. Those that discard information fall to 0.60–0.67
+(INLP, quantile pooling, k-means shares). With 48 positives, the next gains have to come from **more data** or a
+**stronger representation**, not from another variant of the classifier.
+
+### 7.2 Not yet tried, most promising first
+
+1. **More labelled patients from outside TCGA.**
+   - *Why:* this is the bottleneck. A detector trained on 8,836 tumours reached AUROC 0.92 in cross-validation and 0.96 on
+     an external cohort (Echle et al. 2020); studies with a few hundred patients, like ours, sit lower. In a 19-model
+     benchmark, data diversity mattered more than data volume (Neidlinger et al. 2025).
+   - *Candidates:*
+     - SurGen (Glasgow; FFPE; CC BY 4.0). Its SR386 resections hold 31 MMR-deficient patients out of 374; its
+       SR1482 cases another 43 positives out of 339.
+     - PAIP 2020: 47 slides with MSI labels, behind a challenge registration that may be closed.
+     - CPTAC-COAD has public slides with PCR MSI labels (24 of 105), but every slide we opened was a frozen section:
+       a different domain from TCGA's FFPE slides. **Rejected.**
+   - *Status:* rule B11 amended (draft). Folder `external/` builds SurGen as an **external test** (SR386) and as
+     optional **extra training data** (SR1482, kept in its own folder). Training on it has not been decided.
+2. **The strongest encoders, which are gated.**
+   - *Why:* in the 2025 benchmark, CONCH was first and Virchow2 second, and the two together beat both in 55% of tasks
+     (Neidlinger et al. 2025). Phikon is an earlier generation.
+   - *Status:* none has run here, for lack of Hugging Face access. The `uni` and `virchow2` loaders are in
+     `scripts/embed_tiles.py`; CONCH needs its own package. On a GPU these take minutes to tens of minutes; on our CPU,
+     hours to days (`docs/GPU.md`).
+   - UNI's pretraining excludes TCGA, which makes it the clean answer to Q2 (does Phikon's institution memory come
+     from seeing TCGA?).
+3. **The branch's best models through this repository's harness.**
+   - *Why:* Midnight (0.86) and the three-encoder ensemble (0.866) were scored by the branch's own pipeline. None has
+     faced the sibling check and the permutation controls (B4, B13), and the ensemble the branch picked carries high
+     institution leakage (0.76). Until they run through `harness.evaluate`, their numbers are not comparable with the
+     ledger.
+   - *Status:* `midnight` loader in `scripts/embed_tiles.py`; it needs a GPU (`docs/GPU.md` section 3.1).
+4. **Named concepts from a strong vision-language model.**
+   - *Why:* a concept bottleneck (D4) gives the jury named biology. PLIP's concepts were weak (0.60). CONCH is the
+     strongest pathology vision-language model, and also task 2.
+   - *Status:* waits for CONCH access.
+5. **Cell types and their neighbours.**
+   - *Why:* WP3 and the branch detect lymphocytes, but not the other cell types or where cells sit relative to each
+     other (C6): lymphocytes inside tumour epithelium, tumour–immune contact.
+   - *How:* HoVer-Net or CellViT, whose classes include neoplastic, inflammatory and connective, run on tiles
+     upsampled 2–3× (our nuclei are 5–6 px across; `DATA.md` 3.2). Too slow for all tiles on our CPU; practical on a
+     GPU.
+   - Interpretable features of this kind have predicted MSI before (*Sci Rep* 2022, section 8).
+6. **Ensembles across families.** Deep embeddings plus the WP3 features plus concepts, averaged as standardised
+   scores. The branch tried Track A + Midnight (0.848, no gain over Midnight alone). On `main`, `wp1_fusion` was
+   planned but has not run. Worth one configuration once tasks 2–5 exist.
+
+### 7.3 Considered and not recommended
+
+| Approach | Why not |
+|---|---|
+| Synthetic tiles from a generative model | Training on real plus synthetic tiles gained +0.035 with 256 patients (Krause et al. 2021). But it needs GPU-scale training, and images generated from 48 positive patients add little new information. |
+| Fine-tuning foundation models (full or LoRA) | Feasible on a GPU, but 48 positives overfit easily, and an end-to-end CNN (branch `miguel`) did not beat frozen features. If tried: nested, with few trainable parameters. |
+| Slide-level foundation models (TITAN, PRISM, the Prov-GigaPath slide encoder) | They expect tile coordinates and their own tile encoders. Our tiles have no coordinates (`DATA.md` 3.2). |
+| Fitting on the test images (pseudo-labels, test-time adaptation) | Rule B8. |
+| Auxiliary molecular labels from TCGA (BRAF, TMB, CMS) | Rule B11 bans them. |
+| Oversampling, SMOTE, other rebalancing | Every model already uses class-balanced losses, and AUROC barely depends on the class ratio. |
+| More test-time augmentation, pooling or tuning on the same embedding | About 20 such runs on `main` tie or lose (section 7.1). |
+
+---
+
+## 8. References
 
 - Kather JN et al. Deep learning can predict microsatellite instability directly from histology in gastrointestinal cancer. *Nat Med* 2019. <https://pmc.ncbi.nlm.nih.gov/articles/PMC7423299>
 - Kather JN, Halama N, Marx A. 100,000 histological images of human colorectal cancer and healthy tissue (NCT-CRC-HE-100K, CRC-VAL-HE-7K). Zenodo 2018. <https://zenodo.org/record/1214456>
@@ -326,3 +405,9 @@ The full set of rules, with the evidence behind each and a per-experiment checkl
 - Johnson WE et al. Adjusting batch effects in microarray data using empirical Bayes methods (ComBat). *Biostatistics* 2007.
 - DeLong ER et al. Comparing the areas under two or more correlated ROC curves. *Biometrics* 1988.
 - Jenkins MA et al. MsPath. *Gastroenterology* 2007. <https://pubmed.ncbi.nlm.nih.gov/17631130>
+- Echle A et al. Clinical-grade detection of microsatellite instability in colorectal tumors by deep learning. *Gastroenterology* 2020. <https://pubmed.ncbi.nlm.nih.gov/32562722>
+- Neidlinger P et al. Benchmarking foundation models as feature extractors for weakly supervised computational pathology. *Nat Biomed Eng* 2025.
+- Krause J et al. Deep learning detects genetic alterations in cancer histology generated by adversarial networks. *J Pathol* 2021. <https://pubmed.ncbi.nlm.nih.gov/33565124>
+- Myles C et al. SurGen: 1020 H&E-stained whole-slide images with survival and genetic markers. *GigaScience* 2025. <https://doi.org/10.1093/gigascience/giaf086>
+- Kim K et al. PAIP 2020: microsatellite instability prediction in colorectal cancer. *Med Image Anal* 2023. <https://pubmed.ncbi.nlm.nih.gov/37494811>
+- Hörst F et al. CellViT: vision transformers for precise cell segmentation and classification. *Med Image Anal* 2024.
