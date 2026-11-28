@@ -2,11 +2,12 @@
 "use strict";
 
 const $ = (s) => document.querySelector(s);
-const PANELS = ["top", "heat", "tissue", "bio", "cav"];
+const LAYERS = ["heatmap", "lymphocytes", "tumour_nuclei", "mucin", "necrosis", "hematoxylin", "score", "tissue", "excluded"];
+const SEG = ["lymphocytes", "tumour_nuclei", "mucin", "necrosis", "hematoxylin"];
 const TISSUE_COLOURS = { TUM: "#c2362b", STR: "#c79a5b", LYM: "#2a5fb8", NORM: "#3f9b63", MUC: "#8a5cc2",
   DEB: "#8b8f97", MUS: "#d27aa0", ADI: "#e2c75a", BACK: "#cfd2d8" };
 const state = { patients: [], examples: [], results: [], cur: 0, heatTile: null, heat: {}, heatScale: 0.3,
-  revealed: [], health: null };
+  on: new Set(["score"]), sel: null, order: [], segCache: {}, health: null };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
   '"': "&quot;", "'": "&#39;" }[c]));
@@ -144,7 +145,6 @@ function showResults(results) {
 function select(k) {
   state.cur = k;
   [...$("#switcher").children].forEach((b, j) => b.classList.toggle("cur", j === k));
-  hideAll();
   render(state.results[k]);
 }
 
@@ -152,13 +152,17 @@ const cur = () => state.results[state.cur];
 
 function render(r) {
   renderVerdict(r);
-  renderTop(r);
-  const P = r.panels, t = P.top;
-  const def = r.logit == null ? null : (r.logit >= 0 ? t.msi[0] ?? t.mss[0] : t.mss[0] ?? t.msi[0]);
-  setHeatTile(r, def ?? null);
+  const scored = r.tiles.filter((t) => t.status === "scored").sort((a, b) => b.logit - a.logit);
+  const skipped = r.tiles.filter((t) => t.status !== "scored");
+  state.order = [...scored, ...skipped].map((t) => t.i);
+  renderStrip(r, scored.length, skipped.length);
+  const t = r.panels.top;
+  const def = r.logit == null ? state.order[0] : (r.logit >= 0 ? t.msi[0] ?? t.mss[0] : t.mss[0] ?? t.msi[0]);
+  selectTile(def ?? state.order[0]);
   renderTissue(r);
   renderBio(r);
-  $("#p-cav").innerHTML = `<h2>Caveats</h2><ul class="cav">${P.caveats.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  $("#p-cav").innerHTML = `<h2>Caveats</h2><ul class="cav">${r.panels.caveats.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  applyLayers();
 }
 
 function renderVerdict(r) {
@@ -185,76 +189,86 @@ function renderVerdict(r) {
     <div class="why"><b>Why:</b> ${esc(r.panels.why)}</div>`;
 }
 
-function tileHTML(r, i, cls = "") {
+function renderStrip(r, nScored, nSkipped) {
+  $("#strip-title").textContent = `All ${r.tiles.length} tiles · ${nScored} scored, most MSI-like first` +
+    (nSkipped ? ` · ${nSkipped} skipped at the end` : "");
+  $("#strip").innerHTML = state.order.map((i) => {
+    const t = r.tiles[i], skip = t.status !== "scored";
+    const why = { blank: "mostly blank", colour: "colour failure", not_tumour: "not tumour" }[t.status];
+    const badge = skip ? `<span class="b">${why}</span>` : `<span class="b">${sign(t.logit)}</span>`;
+    const tis = t.tissue ? `<span class="t" style="background:${TISSUE_COLOURS[t.tissue] || "#666"}">${esc(t.tissue)}</span>` : "";
+    return `<button class="tile ${skip ? "skip" : ""}" data-i="${i}" style="--c:${skip ? "transparent" : logitColour(t.logit)}"
+      title="Tile ${i + 1}${skip ? ": skipped, " + why : ": score " + sign(t.logit)}">
+      <img class="base" src="${t.src}" alt="" loading="lazy">
+      <img class="ov L-hematoxylin" alt=""><canvas class="ov L-heatmap" width="8" height="8"></canvas>
+      ${SEG.filter((x) => x !== "hematoxylin").map((x) => `<img class="ov L-${x}" alt="">`).join("")}
+      ${badge}${tis}</button>`;
+  }).join("");
+}
+
+function selectTile(i) {
+  const r = cur();
+  state.sel = i;
+  document.querySelectorAll("#strip .tile").forEach((el) => el.classList.toggle("cur", +el.dataset.i === i));
   const t = r.tiles[i];
-  return `<button class="tile ${cls}" data-i="${i}" style="--c:${logitColour(t.logit)}" title="Tile ${i + 1}: score ${sign(t.logit)}">
-    <img src="${t.src}" alt="" loading="lazy"><span class="b">${sign(t.logit)}</span></button>`;
+  $("#stage-img").src = t.src;
+  SEG.forEach((x) => $(`#L-${x}`).removeAttribute("src"));
+  const c = $("#L-heatmap");
+  c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  stageInfo();
+  loadSeg(r, i).then((L) => {
+    if (state.sel !== i || cur() !== r || !L) return;
+    SEG.forEach((x) => ($(`#L-${x}`).src = L[x].src));
+    stageInfo();
+  });
+  if (state.on.has("heatmap")) loadHeat(r, i);
 }
 
-function renderTop(r) {
-  const t = r.panels.top;
-  const row = (title, colour, ids, none) => `<div class="tiles-row"><h3><span class="sq" style="background:${colour}"></span>${title}</h3>
-    ${ids.length ? `<div class="grid">${ids.map((i) => tileHTML(r, i)).join("")}</div>` : `<p class="empty">${none}</p>`}</div>`;
-  const s = t.skipped, n = s.blank + s.colour + s.not_tumour;
-  const parts = [s.blank && `${s.blank} mostly blank`, s.colour && `${s.colour} colour failure${s.colour > 1 ? "s" : ""}`,
-    s.not_tumour && `${s.not_tumour} not tumour`].filter(Boolean).join(", ");
-  const skipped = r.tiles.filter((x) => x.status !== "scored");
-  $("#p-top").innerHTML = `<h2>Top tiles · ${t.n_scored} of ${t.n_tiles} scored</h2>
-    ${row("Pushing towards MSI", "var(--msi)", t.msi, "No tile pushes towards MSI.")}
-    ${row("Pushing towards MSS", "var(--mss)", t.mss, "No tile pushes towards MSS.")}
-    <p class="note">Each number is the tile's own score (log-odds). The patient's score is exactly their mean.
-    Click a tile to see what drives it.</p>
-    ${n ? `<p class="note"><button class="skipped" id="show-skipped">${n} tile${n > 1 ? "s" : ""} skipped: ${parts}</button></p>
-      <div class="skipgrid" id="skipgrid" hidden>${skipped.map((x) => `<figure><img src="${x.src}" alt="" loading="lazy">
-      ${x.status === "not_tumour" ? esc(x.tissue) : x.status}</figure>`).join("")}</div>` : ""}`;
-  const b = $("#show-skipped");
-  if (b) b.onclick = () => ($("#skipgrid").hidden = !$("#skipgrid").hidden);
-  $("#p-top").querySelectorAll(".grid .tile").forEach((el) => (el.onclick = () => {
-    setHeatTile(cur(), +el.dataset.i);
-    reveal("heat");
-    $("#p-heat").scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }));
-}
-
-// ------------------------------------------------------------------ heatmap
-function setHeatTile(r, i) {
-  state.heatTile = i;
-  document.querySelectorAll("#p-top .tile").forEach((el) => el.classList.toggle("cur", +el.dataset.i === i));
-  if (i == null) {
-    $("#p-heat").innerHTML = `<h2>Heatmap</h2><p class="empty">No scored tile to explain.</p>`;
-    return;
+function stageInfo() {
+  const r = cur(), i = state.sel, t = r.tiles[i];
+  const L = state.segCache[`${r.rid}/${i}`], h = state.heat[`${r.rid}/${i}`];
+  const head = t.status === "scored"
+    ? `Tile ${i + 1}: score <b>${sign(t.logit)}</b> (${t.logit >= 0 ? "towards MSI" : "towards MSS"})`
+    : `Tile ${i + 1}: <b>skipped</b> (${{ blank: "mostly blank", colour: "colour failure", not_tumour: "not tumour" }[t.status]}), not part of the score`;
+  const tis = t.tissue ? ` · tissue call ${esc(t.tissue)} (P tumour ${t.p.TUM.toFixed(2)})` : "";
+  let heat = "";
+  if (state.on.has("heatmap")) {
+    if (t.status !== "scored") heat = "No heatmap: this tile is not scored.";
+    else if (!h) heat = "Measuring what drives this tile…";
+    else heat = t.logit >= 0
+      ? `Heatmap: hiding the hottest region lowers this tile's score by <b>${h.max_drop.toFixed(2)}</b>.`
+      : `Heatmap: hiding the most MSS-like region raises this tile's score by <b>${h.max_rise.toFixed(2)}</b>.`;
   }
-  const t = r.tiles[i];
-  $("#p-heat").innerHTML = `<h2>Heatmap · tile ${i + 1}</h2>
-    <div class="heat"><div class="heat-view on"><img src="${t.src}" alt=""><canvas width="8" height="8"></canvas></div>
-    <div class="heat-side"><p class="big">This tile scores <b>${sign(t.logit)}</b>
-      (${t.logit >= 0 ? "towards MSI" : "towards MSS"}).</p>
-      <p id="heat-read" class="note">Measuring what drives it…</p>
-      <div class="legend"><span>towards MSS</span><span class="ramp"></span><span>towards MSI</span></div>
-      <label class="toggle"><input type="checkbox" id="heat-on" checked> Show heatmap</label>
-      <p class="note">Each 56 px window is blurred out in turn, and the tile is scored again. Red: hiding it lowers
-      the score, so it pushed towards MSI. Blue: hiding it raises the score. Tissue call: ${esc(t.tissue)}
-      (P = ${t.p ? t.p.TUM.toFixed(2) : "–"} tumour).</p></div></div>`;
-  $("#heat-on").onchange = (e) => $("#p-heat .heat-view").classList.toggle("on", e.target.checked);
-  loadHeat(r, i);
+  const seg = L ? `Found ${L.lymphocytes.count ?? 0} lymphocytes and ${L.tumour_nuclei.count ?? 0} large tumour-like nuclei` +
+    `; mucin ${pc(L.mucin.frac)}, necrosis ${pc(L.necrosis.frac)} of the tile.` : "";
+  $("#stage-info").innerHTML = `<div>${head}${tis}</div><div>${heat}</div><div class="note">${seg}
+    Cell layers come from classical image analysis (WP3), not from the classifier.</div>`;
+}
+
+async function loadSeg(r, i) {
+  const key = `${r.rid}/${i}`;
+  if (!state.segCache[key]) {
+    try { state.segCache[key] = await api(`/api/layers/${r.rid}/${i}`); } catch (e) { return null; }
+  }
+  return state.segCache[key];
 }
 
 async function loadHeat(r, i) {
+  if (r.tiles[i].status !== "scored") { stageInfo(); return; }
   const key = `${r.rid}/${i}`;
   try {
     const h = state.heat[key] || (state.heat[key] = await api(`/api/heatmap/${r.rid}/${i}`));
-    if (state.heatTile !== i || cur() !== r) return;
-    drawHeat(h);
-    const n = h.n_tiles, t = r.tiles[i];
-    $("#heat-read").innerHTML = t.logit >= 0
-      ? `Hiding the hottest region lowers this tile's score by <b>${h.max_drop.toFixed(2)}</b> (the patient's by ${(h.max_drop / n).toFixed(3)}).`
-      : `Hiding the most MSS-like region raises this tile's score by <b>${h.max_rise.toFixed(2)}</b> (the patient's by ${(h.max_rise / n).toFixed(3)}).`;
+    if (cur() !== r) return;
+    if (state.sel === i) drawHeat($("#L-heatmap"), h);
+    const thumb = $(`#strip .tile[data-i="${i}"] .L-heatmap`);
+    if (thumb) drawHeat(thumb, h);
+    if (state.sel === i) stageInfo();
   } catch (e) {
-    if (state.heatTile === i) $("#heat-read").textContent = `Heatmap unavailable: ${e.message}`;
+    if (state.sel === i) $("#stage-info").insertAdjacentHTML("beforeend", `<div>Heatmap unavailable: ${esc(e.message)}</div>`);
   }
 }
 
-function drawHeat(h) {
+function drawHeat(c, h) {
   const g = h.grid, W = g.length, B = W + 1;  // 7 x 7 windows, stride = half a window, cover 8 x 8 blocks
   const vals = [];
   for (let by = 0; by < B; by++) for (let bx = 0; bx < B; bx++) {
@@ -264,7 +278,7 @@ function drawHeat(h) {
     vals.push(s / n);
   }
   state.heatScale = Math.max(state.heatScale, ...vals.map(Math.abs));
-  const c = $("#p-heat canvas"), ctx = c.getContext("2d"), img = ctx.createImageData(B, B);
+  const ctx = c.getContext("2d"), img = ctx.createImageData(B, B);
   vals.forEach((v, k) => {
     const a = Math.min(1, Math.abs(v) / state.heatScale);
     const [R, G, Bl] = v >= 0 ? [194, 54, 43] : [42, 95, 184];
@@ -273,7 +287,48 @@ function drawHeat(h) {
   ctx.putImageData(img, 0, 0);
 }
 
-// ------------------------------------------------------------------ tissue and biology
+// ------------------------------------------------------------------ layers (the toggles are filters on the image)
+function applyLayers() {
+  const on = state.on, r = cur();
+  document.querySelectorAll("#layers .sw[data-l]").forEach((b) => b.classList.toggle("on", on.has(b.dataset.l)));
+  ["heatmap", ...SEG].forEach((x) => $(`#L-${x}`).classList.toggle("on", on.has(x)));
+  $("#stage").classList.toggle("dim", on.has("heatmap"));
+  const strip = $("#strip");
+  strip.classList.toggle("show-score", on.has("score"));
+  strip.classList.toggle("show-tissue", on.has("tissue"));
+  strip.classList.toggle("show-excluded", on.has("excluded"));
+  strip.classList.toggle("dim", on.has("heatmap"));
+  ["heatmap", ...SEG].forEach((x) => strip.querySelectorAll(`.L-${x}`).forEach((el) => el.classList.toggle("on", on.has(x))));
+  if (r && on.has("heatmap") && state.sel != null) loadHeat(r, state.sel);
+  if (r && SEG.some((x) => on.has(x))) fillThumbs(r);
+  if (r && state.sel != null) stageInfo();
+}
+
+async function fillThumbs(r) {
+  // Segmentation overlays for every thumbnail, four requests at a time, so a layer covers the whole patient.
+  const todo = state.order.filter((i) => !$(`#strip .tile[data-i="${i}"] .L-lymphocytes`)?.src);
+  const worker = async () => {
+    while (todo.length) {
+      const i = todo.shift(), L = await loadSeg(r, i);
+      if (cur() !== r || !L) return;
+      const el = $(`#strip .tile[data-i="${i}"]`);
+      if (el) SEG.forEach((x) => (el.querySelector(`.L-${x}`).src = L[x].src));
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+
+function toggleLayer(x) {
+  state.on.has(x) ? state.on.delete(x) : state.on.add(x);
+  applyLayers();
+}
+
+function step(d) {
+  const k = state.order.indexOf(state.sel);
+  const n = state.order[Math.min(state.order.length - 1, Math.max(0, k + d))];
+  if (n != null && n !== state.sel) selectTile(n);
+}
+
 function renderTissue(r) {
   const T = r.panels.tissue;
   if (!T) { $("#p-tissue").innerHTML = `<h2>Tissue mix</h2><p class="empty">No usable tiles.</p>`; return; }
@@ -299,7 +354,7 @@ function renderBio(r) {
       <div class="track"><div class="fill" style="width:${at(c.value)}"></div>
         <div class="tick mss" style="left:${at(c.mss_median)}" title="MSS median"></div>
         <div class="tick msi" style="left:${at(c.msi_median)}" title="MSIMUT median"></div></div>
-      <div class="pct">${pc(c.value)} · above ${c.pct_mss}% of MSS patients</div></div>`;
+      <div class="pct">${pc(c.value)} · above ${c.pct_mss}% of MSS</div></div>`;
   }).join("");
   let bridge = "";
   if (Bi.til_r != null) {
@@ -315,35 +370,21 @@ function renderBio(r) {
     these shares test whether the biology agrees with the call. The classifier never sees them.</p>`;
 }
 
-// ------------------------------------------------------------------ presenter reveal
-function setShown(p, on) {
-  $(`#p-${p}`).classList.toggle("shown", on);
-  $(`.sw[data-p="${p}"]`).classList.toggle("on", on);
-  state.revealed = state.revealed.filter((x) => x !== p);
-  if (on) state.revealed.push(p);
-}
-function reveal(p) { setShown(p, true); }
-function toggle(p) { setShown(p, !$(`#p-${p}`).classList.contains("shown")); }
-function hideAll() { PANELS.forEach((p) => setShown(p, false)); }
-function next() {
-  const p = PANELS.find((x) => !state.revealed.includes(x));
-  if (p) { reveal(p); $(`#p-${p}`).scrollIntoView({ behavior: "smooth", block: "nearest" }); }
-}
-function back() { const p = state.revealed[state.revealed.length - 1]; if (p) setShown(p, false); }
 function home() { $("#result").hidden = true; $("#start").hidden = false; }
 
 document.addEventListener("keydown", (e) => {
   if (e.target.closest("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "Escape") { home(); return; }
   if ($("#result").hidden) return;
-  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); next(); }
-  else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); back(); }
-  else if (e.key === "0") hideAll();
-  else if (/^[1-5]$/.test(e.key)) toggle(PANELS[+e.key - 1]);
+  if (["ArrowRight", "PageDown"].includes(e.key)) { e.preventDefault(); step(1); }
+  else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); step(-1); }
+  else if (e.key === "0") { state.on.clear(); applyLayers(); }
+  else if (/^[1-9]$/.test(e.key)) toggleLayer(LAYERS[+e.key - 1]);
 });
 
 // ------------------------------------------------------------------ wiring
-$("#rail").onclick = (e) => { const b = e.target.closest(".sw[data-p]"); if (b) toggle(b.dataset.p); };
+$("#layers").onclick = (e) => { const b = e.target.closest(".sw[data-l]"); if (b) toggleLayer(b.dataset.l); };
+$("#strip").onclick = (e) => { const b = e.target.closest(".tile[data-i]"); if (b) selectTile(+b.dataset.i); };
 $("#switcher").onclick = (e) => { const b = e.target.closest("button[data-k]"); if (b) select(+b.dataset.k); };
 $("#home").onclick = home;
 $("#q").oninput = search;

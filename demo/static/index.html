@@ -46,25 +46,46 @@
 
   <main id="result" class="screen" hidden>
     <div class="switcher" id="switcher" hidden></div>
-    <div class="layout">
-      <nav class="rail" id="rail" aria-label="Explanation panels">
-        <div class="sw on fixed"><i></i>Verdict</div>
-        <button class="sw" data-p="top"><i></i>Top tiles<kbd>1</kbd></button>
-        <button class="sw" data-p="heat"><i></i>Heatmap<kbd>2</kbd></button>
-        <button class="sw" data-p="tissue"><i></i>Tissue mix<kbd>3</kbd></button>
-        <button class="sw" data-p="bio"><i></i>Biology<kbd>4</kbd></button>
-        <button class="sw" data-p="cav"><i></i>Caveats<kbd>5</kbd></button>
-        <p class="keys">→ next panel · ← hide · 0 hide all · Esc start</p>
-      </nav>
-      <div class="stack">
-        <section class="panel shown" id="p-verdict"></section>
-        <section class="panel" id="p-top"></section>
-        <section class="panel" id="p-heat"></section>
-        <section class="panel" id="p-tissue"></section>
-        <section class="panel" id="p-bio"></section>
-        <section class="panel" id="p-cav"></section>
+    <section class="card" id="p-verdict"></section>
+
+    <section class="card viewer">
+      <div class="viewer-main">
+        <div class="stage" id="stage">
+          <img id="stage-img" alt="">
+          <img id="L-hematoxylin" class="layer" alt="">
+          <canvas id="L-heatmap" class="layer smooth" width="8" height="8"></canvas>
+          <img id="L-mucin" class="layer" alt="">
+          <img id="L-necrosis" class="layer" alt="">
+          <img id="L-tumour_nuclei" class="layer" alt="">
+          <img id="L-lymphocytes" class="layer" alt="">
+        </div>
+        <div class="stage-info" id="stage-info"></div>
       </div>
+      <nav class="layers" id="layers" aria-label="Layers">
+        <h2 class="label">Layers on the image</h2>
+        <button class="sw" data-l="heatmap"><i></i><span class="chip" style="background:linear-gradient(90deg,#2a5fb8,#fff,#c2362b)"></span>MSI heatmap<kbd>1</kbd></button>
+        <button class="sw" data-l="lymphocytes"><i></i><span class="chip" style="background:#19c37d"></span>Lymphocytes<kbd>2</kbd></button>
+        <button class="sw" data-l="tumour_nuclei"><i></i><span class="chip" style="background:#ffb000"></span>Tumour nuclei<kbd>3</kbd></button>
+        <button class="sw" data-l="mucin"><i></i><span class="chip" style="background:#3fa9f5"></span>Mucin<kbd>4</kbd></button>
+        <button class="sw" data-l="necrosis"><i></i><span class="chip" style="background:#9646c8"></span>Necrosis<kbd>5</kbd></button>
+        <button class="sw" data-l="hematoxylin"><i></i><span class="chip" style="background:#333"></span>Nuclear stain only<kbd>6</kbd></button>
+        <h2 class="label">On the thumbnails</h2>
+        <button class="sw on" data-l="score"><i></i>Score per tile<kbd>7</kbd></button>
+        <button class="sw" data-l="tissue"><i></i>Tissue type<kbd>8</kbd></button>
+        <button class="sw" data-l="excluded"><i></i>Dim skipped tiles<kbd>9</kbd></button>
+        <p class="keys">1–9 toggle · 0 all off · ← → previous / next tile · Esc start</p>
+      </nav>
+      <div class="strip-wrap">
+        <h2 class="label" id="strip-title">All tiles</h2>
+        <div class="strip" id="strip"></div>
+      </div>
+    </section>
+
+    <div class="cards2">
+      <section class="card" id="p-tissue"></section>
+      <section class="card" id="p-bio"></section>
     </div>
+    <section class="card" id="p-cav"></section>
   </main>
 
   <div class="busy" id="busy" hidden><div class="spinner"></div><p id="busy-text">Scoring…</p></div>

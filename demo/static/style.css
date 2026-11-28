@@ -166,3 +166,37 @@ table.mix td:first-child, table.mix th:first-child { text-align: left; }
   .rail { position: static; flex-direction: row; flex-wrap: wrap; }
   .grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---- layered viewer (toggles are filters on the image) ---- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 16px; }
+.card > h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink3); margin: 0 0 14px; font-weight: 650; }
+.cards2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cards2 .card { margin-bottom: 16px; }
+.viewer { display: grid; grid-template-columns: 460px 1fr; gap: 26px; align-items: start; }
+.viewer-main { display: flex; flex-direction: column; gap: 12px; }
+.stage { position: relative; width: 460px; height: 460px; border-radius: 10px; overflow: hidden; background: #eee; }
+.stage img, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage #stage-img { transition: filter .2s; }
+.stage .layer { opacity: 0; transition: opacity .2s; pointer-events: none; }
+.stage .layer.on { opacity: 1; }
+.stage.dim #stage-img { filter: grayscale(1) brightness(1.08) contrast(0.9); }
+.stage-info { font-size: 15px; color: var(--ink2); min-height: 66px; }
+.stage-info b { color: var(--ink); }
+.layers { display: flex; flex-direction: column; gap: 2px; }
+.layers .label { margin: 4px 6px 8px; }
+.layers .label:not(:first-child) { margin-top: 16px; }
+.layers .chip { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.strip-wrap { grid-column: 1 / -1; }
+.strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+.strip .tile { position: relative; }
+.strip .tile .ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.strip .tile .ov.on { opacity: 1; }
+.strip .tile .b, .strip .tile .t { transition: opacity .2s; }
+.strip:not(.show-score) .tile .b { opacity: 0; }
+.strip:not(.show-score) .tile::after { box-shadow: none; }
+.strip .tile .t { position: absolute; left: 5px; bottom: 5px; font-size: 11px; font-weight: 650; color: #fff;
+  padding: 1px 5px; border-radius: 3px; opacity: 0; }
+.strip.show-tissue .tile .t { opacity: 1; }
+.strip.show-excluded .tile.skip { opacity: .3; filter: grayscale(1); }
+.strip.dim .tile img.base { filter: grayscale(1) brightness(1.08) contrast(0.9); }
+@media (max-width: 1100px) { .viewer { grid-template-columns: 1fr; } .cards2 { grid-template-columns: 1fr; } }

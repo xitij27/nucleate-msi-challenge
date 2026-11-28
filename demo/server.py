@@ -174,6 +174,17 @@ def heatmap(rid: str, i: int) -> dict:
         raise HTTPException(400, str(e))
 
 
+@app.get("/api/layers/{rid}/{i}")
+def layers(rid: str, i: int) -> dict:
+    eng = engine()
+    try:
+        return eng.layers(eng.get(rid), i)
+    except KeyError:
+        raise HTTPException(404, "this result has expired; score the patient again")
+    except IndexError as e:
+        raise HTTPException(400, str(e))
+
+
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
 
 

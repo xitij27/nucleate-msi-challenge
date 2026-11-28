@@ -32,15 +32,24 @@ The status dot turns green when the models are loaded and the six examples are s
 
 ## During the pitch
 
-| Key | Does |
-|---|---|
-| → / PageDown / Space | reveals the next panel (a presenter remote sends these) |
-| ← / PageUp | hides the last panel |
-| 1–5 | toggles Top tiles, Heatmap, Tissue mix, Biology, Caveats |
-| 0 | hides all panels |
-| Esc | goes back to the start screen |
+The verdict sits on top. Below it is one image viewer: the selected tile, large, and the patient's tiles as thumbnails, most MSI-like first. The switches are filters on those images.
 
-Clicking a tile under Top tiles opens its heatmap. The examples are in `demo/examples.json`: edit the IDs and notes freely. A training patient is always scored by the fold model that never saw its institution, and its true label is shown.
+| Key | Layer |
+|---|---|
+| 1 | MSI heatmap (occlusion: what drives the tile's score) |
+| 2 | Lymphocytes (WP3 nucleus segmentation) |
+| 3 | Tumour nuclei (large nuclei) |
+| 4 | Mucin |
+| 5 | Necrosis |
+| 6 | Nuclear stain only (hematoxylin channel) |
+| 7 | Score per tile on the thumbnails |
+| 8 | Tissue type on the thumbnails |
+| 9 | Dim skipped tiles |
+| 0 | All layers off |
+| ← / → | Previous or next tile (a presenter remote's PageUp/PageDown work too) |
+| Esc | Back to the start screen |
+
+Layers 2–6 come from classical image analysis, not from the classifier; the page says so. The heatmap is computed when first switched on (a few seconds per tile on a CPU). The examples are in `demo/examples.json`: edit the IDs and notes freely. A training patient is always scored by the fold model that never saw its institution, and its true label is shown.
 
 ## Before the pitch, check
 

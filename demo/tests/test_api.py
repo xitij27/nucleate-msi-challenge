@@ -44,6 +44,9 @@ def test_upload_with_a_truncated_png(client):
     i = next(t["i"] for t in res["tiles"] if t["status"] == "scored")
     h = client.get(f"/api/heatmap/{res['rid']}/{i}").json()
     assert np.array(h["grid"]).shape == (7, 7)
+    L = client.get(f"/api/layers/{res['rid']}/{i}").json()
+    assert set(L) == {"lymphocytes", "tumour_nuclei", "mucin", "necrosis", "hematoxylin"}
+    assert all(v["src"].startswith("data:image/png;base64,") for v in L.values())
 
 
 def test_test_patient_writes_nothing(client):

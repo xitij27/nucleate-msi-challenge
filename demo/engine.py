@@ -214,6 +214,48 @@ class Engine:
             self.results.popitem(last=False)
         return r
 
+    # ------------------------------------------------------------------ image layers
+    def layers(self, r: GroupResult, i: int) -> dict:
+        """Transparent PNG overlays of one tile from WP3's label-free segmentation (scripts/bio_features.py):
+        lymphocytes, large (tumour-like) nuclei, mucin, necrosis, plus the hematoxylin channel as an image.
+        These are classical image analysis, not the classifier; they show what is in the tile."""
+        key = ("layers", i)
+        if key in r._heat:
+            return r._heat[key]
+        import base64
+        import bio_features as bf
+        rgb = r._rgb[i]
+        s = bf.segment(rgb)
+        empty = np.zeros(rgb.shape[:2], bool)
+        lab, t = s.get("labels"), s.get("objects")
+        pick = (lambda col: np.isin(lab, t.label[t[col]])) if t is not None else (lambda col: empty)
+        masks = {"lymphocytes": pick("lym"), "tumour_nuclei": pick("large"),
+                 "mucin": s.get("mucin", empty), "necrosis": s.get("necrosis", empty)}
+        colours = {"lymphocytes": (25, 195, 125, 230), "tumour_nuclei": (255, 176, 0, 200),
+                   "mucin": (63, 169, 245, 140), "necrosis": (150, 70, 200, 150)}
+
+        def b64(img: Image.Image) -> str:
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+        out = {}
+        for name, m in masks.items():
+            m = np.asarray(m, bool)
+            rgba = np.zeros((*m.shape, 4), np.uint8)
+            rgba[m] = colours[name]
+            out[name] = {"src": b64(Image.fromarray(rgba, "RGBA")),
+                         "count": int(t[{"lymphocytes": "lym", "tumour_nuclei": "large"}[name]].sum())
+                         if name in ("lymphocytes", "tumour_nuclei") and t is not None else None,
+                         "frac": float(m.mean())}
+        H = s["H"]
+        lo, hi = np.percentile(H, [1, 99.5])
+        h = np.clip((H - lo) / max(hi - lo, 1e-6), 0, 1)
+        out["hematoxylin"] = {"src": b64(Image.fromarray((255 * (1 - h)).astype(np.uint8), "L")), "count": None,
+                              "frac": None}
+        r._heat[key] = out
+        return out
+
     # ------------------------------------------------------------------ heatmap
     def heatmap(self, r: GroupResult, i: int) -> dict:
         """Occlusion: how much the tile's logit drops when each 56 px window is blurred out (design doc 7.3)."""
