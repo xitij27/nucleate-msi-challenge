@@ -62,6 +62,23 @@ def make_bags(tiles: pd.DataFrame, pat: pd.DataFrame, cols: list[str]) -> np.nda
     return bags
 
 
+def gated_tiles() -> pd.DataFrame:
+    """The training tiles that pass the rule gate of notebook 03 (derived/tile_tissue.csv), in derived/tiles.csv order."""
+    t = pd.read_csv("derived/tiles.csv")[["image_id", "patient_id", "split"]].merge(
+        pd.read_csv("derived/tile_tissue.csv")[["image_id", "gate"]], on="image_id", validate="1:1")
+    return t[t.gate & (t.split == "train")]
+
+
+def gated_bags(encoder: str) -> np.ndarray:
+    """make_bags of cache/<encoder>.npz over gated_tiles(): one embedding matrix per load_patients() patient."""
+    path = f"cache/{encoder}.npz"
+    assert os.path.exists(path), f"missing {path}: see scripts/embed_tiles.py"
+    d = np.load(path)
+    emb = gated_tiles().merge(pd.DataFrame(d["X"], columns=d["cols"]).assign(image_id=d["image_id"]),
+                              on="image_id", validate="1:1")
+    return make_bags(emb, load_patients(), list(d["cols"]))
+
+
 def pool_mean(bags: np.ndarray) -> np.ndarray:
     return np.stack([b.mean(0) for b in bags])
 
