@@ -1,0 +1,7 @@
+{
+ "nested_inner": true,
+ "cv_grouping": "institution",
+ "leak_site": 0.6044235080061295,
+ "leak_inst": 0.6630126365920603,
+ "eval_runtime_min": 11.12
+}

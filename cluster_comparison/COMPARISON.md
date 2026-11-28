@@ -28,7 +28,7 @@ Grouping the folds by site code can therefore put the same institution in both t
   - *Sibling codes:* when a site classifier (built on the patient embedding) is wrong, it picks a sibling code of the same institution 41% of the time (Midnight, Phikon). Chance would be 8–9%. Sibling codes really do look alike, which confirms that institution grouping is the right choice.
 - **Honest model selection (nested CV).**
   - *Naive "pick the best of 95 configurations + ensembles":* 0.866.
-  - *Nested estimate of the whole selection procedure:* **0.817 ± 0.023**. The pre-registered rule is applied inside each outer institution fold, using only that fold's inner CV (see `nested.py`, `nested_selection_log.csv`).
+  - *Nested estimate of the whole selection procedure:* **0.817 ± 0.024**. The pre-registered rule is applied inside each outer institution fold, using only that fold's inner CV (see `nested.py`, `nested_selection_log.csv`).
   - The gap of ~0.05 is the price of choosing among many models. **0.82 is the number to quote for "what to expect on new hospitals".**
 - **Pre-registered submission rule → `submission_final.csv`.**
   - The rule picks `ens_auto_top3w`. This is a rank-average of Midnight 1x tumour tiles (p(TUM) > 0.7, weight 0.5), kaiko ViT-B/8 1x tumour tiles (0.25) and Phikon 2x tumour crops (0.25). The members and weights were chosen by the procedure itself.
@@ -38,7 +38,7 @@ Grouping the folds by site code can therefore put the same institution in both t
 
 | institution-grouped CV | AUROC | colon only | within institution | site leakage | tests saved @90% sens. |
 |---|---|---|---|---|---|
-| **nested estimate of the whole selection** | **0.817 ± 0.023** | 0.864 | 0.877 | – | 31% |
+| **nested estimate of the whole selection** | **0.817 ± 0.024** | 0.864 | 0.877 | – | 31% |
 | **final choice `ens_auto_top3w`** (naive CV) | 0.866 ± 0.013 | 0.894 | 0.917 | 0.76 | 52% |
 | Midnight 1x, tumour tiles p>0.7 | 0.858 ± 0.016 | 0.895 | 0.935 | 0.61 | 54% |
 | Midnight 1x, tumour tiles p>0.5 | 0.855 ± 0.018 | 0.889 | 0.930 | 0.63 | 49% |
@@ -55,14 +55,14 @@ Grouping the folds by site code can therefore put the same institution in both t
 | ImageNet ResNet-50 | 0.680 ± 0.011 | 0.692 | 0.744 | 0.45 | 13% |
 | Starter baseline | 0.481 ± 0.041 | 0.450 | 0.533 | 0.29 | 8% |
 
-All 100+ rows are in `results.csv`; the plot is `plots/auroc_institution.png`.
+After adding the TTA variants (98 candidates) the nested estimate and the rule's choice stayed the same. All 100+ rows are in `results.csv`; the plot is `plots/auroc_institution.png`.
 
 **Improvements tried overnight (open models only):**
 - *Tumour-selection threshold* (0.3 / 0.5 / 0.7): 0.848 / 0.855 / 0.858. Flat; nested CV chose freely between them.
 - *1x+2x multi-scale:* 0.848, no gain.
 - *CLS + mean patch tokens* is essential for Midnight: CLS alone gives 0.764, the concatenation 0.855.
   - For Phikon, adding the patch-token mean did not help (0.809 vs 0.819).
-- *Midnight test-time augmentation* (8 flips/rotations): see the end-of-night update in `MORNING.md`.
+- *Midnight test-time augmentation* (8 flips/rotations averaged): no gain. Tumour tiles 0.854 (vs 0.855 without), all tiles 0.846 (vs 0.844). The 8 views cost 37 GPU-min instead of 6.
 - *New open encoders:*
   - kaiko ViT-B/8: 0.836, the best new one.
   - CTransPath 0.797, Lunit DINO ViT-S/8 0.799, kaiko ViT-S/16 0.802, kaiko ViT-L/14 0.768.

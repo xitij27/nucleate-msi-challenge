@@ -14,12 +14,13 @@
    - Sibling site codes look alike: the site classifier mixes them up about 5× more often than chance. This justifies the institution grouping.
 3. **Honest model selection (nested CV).**
    - Inside every outer fold, the best model or ensemble was chosen with the pre-registered rule, using inner folds only. The result was then scored on the held-out institutions.
-   - This gives **0.817 ± 0.023**, about 0.05 below the naive best (0.866). That gap is the cost of choosing among ~100 models.
+   - This gives **0.817 ± 0.024**, about 0.05 below the naive best (0.866). That gap is the cost of choosing among ~100 models.
 4. **New open models.**
    - kaiko ViT-B/8 (0.84) is the best newcomer.
    - CTransPath, Lunit ViT-S/8, kaiko ViT-S/16 and ViT-L/14 are 0.77–0.80.
    - Gated models (UNI, CONCH, Virchow, H-optimus, Hibou) were skipped because there was no Hugging Face access.
    - Midnight needs both the CLS token and the patch-token mean: CLS alone gives 0.76.
+   - Test-time augmentation (8 flips/rotations) and 1x+2x multi-scale did not help (0.854 and 0.848 vs 0.855).
 5. **MIL fixed.** With a fixed 12 epochs and 5 averaged seeds instead of noisy early stopping, MIL goes from 0.73 to **0.85**. It is competitive, but not better than the simple recipe.
 6. **Biology bridge.** Midnight's tile-level MSI score rises with intra-epithelial lymphocytes (TILs) and falls with large, elongated non-lymphocyte nuclei. These are the same features Track A found. Midnight embeddings predict Track A's TIL density per tile with R² = 0.59. See `plots/bridge_montage.png`.
 
