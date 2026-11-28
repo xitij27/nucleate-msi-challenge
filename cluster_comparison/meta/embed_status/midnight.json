@@ -1,0 +1,9 @@
+{
+ "model": "midnight",
+ "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb",
+ "min_1x": 5.69,
+ "min_2x": 18.07,
+ "min_nct": 3.72,
+ "ok": true,
+ "total_min": 28.02
+}

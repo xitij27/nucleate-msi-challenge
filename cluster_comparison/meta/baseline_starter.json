@@ -1,0 +1,7 @@
+{
+ "hardware": "CPU (M5 Pro, 8 proc)",
+ "feat_runtime_min": 2.0,
+ "interpretable": "partly",
+ "family": "reference",
+ "eval_runtime_min": 0.07
+}

@@ -1,0 +1,12 @@
+{
+ "family": "ensemble",
+ "members": [
+  "trackA_bio_enet",
+  "fm_midnight_1x_tumoursel_lr",
+  "fm_phikon_2x_tumoursel_combat_lr"
+ ],
+ "feat_runtime_min": 56.1,
+ "hardware": "CPU (M5 Pro, 7 proc StarDist); GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb) embed + CPU LR",
+ "interpretable": "partly",
+ "rep": "fm_phikon_2x_tumoursel_combat"
+}

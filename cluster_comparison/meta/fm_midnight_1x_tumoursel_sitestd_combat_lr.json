@@ -1,0 +1,11 @@
+{
+ "hardware": "GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb) embed + CPU LR",
+ "feat_runtime_min": 28.02,
+ "interpretable": "no",
+ "family": "foundation model tumour-selected + sitestd_combat",
+ "fm": "midnight",
+ "rep": "fm_midnight_1x_tumoursel_sitestd_combat",
+ "res": "1x",
+ "siteadj": "sitestd_combat",
+ "eval_runtime_min": 4.08
+}

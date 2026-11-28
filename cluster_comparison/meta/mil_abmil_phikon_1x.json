@@ -1,0 +1,10 @@
+{
+ "hardware": "GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb) embed + MIL",
+ "interpretable": "partly (attention maps)",
+ "family": "MIL",
+ "fm": "phikon",
+ "res": "1x",
+ "rep": "fm_phikon_1x_mean_lr",
+ "median_best_epoch": 3,
+ "eval_runtime_min": 0.64
+}

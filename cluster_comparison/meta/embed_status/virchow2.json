@@ -1,0 +1,6 @@
+{
+ "model": "virchow2",
+ "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb",
+ "ok": false,
+ "error": "GatedRepoError: 401 Client Error. (Request ID: Root=1-6b09f8c8-40f8fb5837eaa63868400748;295d6fa2-62bd-4dec-a974-c45fb3dca5d5)\n\nCannot access gated repo for url https://huggingface.co/paige-ai/Virchow2/resolve/main/config.json.\nAccess to model paige-ai/Virchow2 is restricted. You must have access to it and be authenticated to access it. Please log in."
+}

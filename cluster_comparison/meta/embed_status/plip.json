@@ -1,0 +1,8 @@
+{
+ "model": "plip",
+ "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb",
+ "min_1x": 0.22,
+ "min_2x": 0.4,
+ "ok": true,
+ "total_min": 0.98
+}

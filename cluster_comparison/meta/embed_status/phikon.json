@@ -1,0 +1,9 @@
+{
+ "model": "phikon",
+ "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb",
+ "min_1x": 0.57,
+ "min_2x": 1.28,
+ "min_nct": 0.37,
+ "ok": true,
+ "total_min": 2.57
+}

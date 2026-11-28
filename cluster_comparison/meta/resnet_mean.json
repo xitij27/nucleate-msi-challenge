@@ -1,0 +1,6 @@
+{
+ "hardware": "CPU (M5 Pro) embedding from eda/",
+ "interpretable": "no",
+ "family": "reference",
+ "eval_runtime_min": 0.29
+}
