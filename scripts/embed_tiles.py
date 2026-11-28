@@ -9,7 +9,14 @@
   resnet50    2048-d ImageNet ResNet50 features per tile: the "does pathology pretraining help?" control (D1).
   uni         1024-d embedding per tile (CLS token). MahmoodLab/UNI: a ViT-L/16 trained self-supervised
               (DINOv2) on about 100M tiles from Mass-100K (MGH, BWH, GTEx); its pretraining EXCLUDES TCGA, no
-              labels used (B11). Gated on Hugging Face: request access, then `huggingface-cli login` (WP2).
+              labels used (B11). Gated on Hugging Face: request access, then `hf auth login` (WP2).
+  h0mini      1536-d per tile: CLS token + mean patch token (as the model card recommends). bioptimus/H0-mini:
+              a ViT-B/14 distilled from H-optimus-0, which was trained self-supervised on >500K slides from 4,000+
+              clinical centres; whether those include TCGA is not stated, so declare it as unknown (B11). Gated.
+  hibou_b     768-d embedding per tile (CLS token). histai/hibou-b: a ViT-B/14 (DINOv2) trained self-supervised
+              on about 1M proprietary slides (HistAI); not TCGA as far as the model card says, no labels (B11).
+              Open. Its own modelling code needs transformers < 5, so the weights are loaded into the
+              built-in Dinov2WithRegistersModel (no remote code runs).
 
 Writes cache/<encoder>.npz with image_id (all 17,283 tiles, in derived/tiles.csv order), X (tiles x d) and
 cols (column names). `--check DIR` instead scores kather100k on a folder of class subfolders, such as the
@@ -22,11 +29,14 @@ Usage (from the project root; NucBox times):
   .venv/bin/python -I scripts/embed_tiles.py phikon
   .venv/bin/python -I scripts/embed_tiles.py resnet50
   .venv/bin/python -I scripts/embed_tiles.py uni --device mps     # Apple Silicon GPU; cuda also works
+  .venv/bin/python -I scripts/embed_tiles.py hibou_b --device mps
+  .venv/bin/python -I scripts/embed_tiles.py h0mini --device mps
 """
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import time
 from glob import glob
 
@@ -87,7 +97,95 @@ def uni():
     return m.eval(), IMAGENET, None
 
 
-ENCODERS = {"kather100k": kather100k, "phikon": phikon, "resnet50": resnet50, "uni": uni}
+class H0Mini(nn.Module):
+    """CLS token concatenated with the mean of the patch tokens (H0-mini model card)."""
+
+    def __init__(self, vit):
+        super().__init__()
+        self.vit = vit
+
+    def forward(self, x):
+        t = self.vit.forward_features(x)
+        return torch.cat([t[:, 0], t[:, self.vit.num_prefix_tokens:].mean(1)], dim=1)
+
+
+def h0mini():
+    import timm
+
+    m = timm.create_model("hf-hub:bioptimus/H0-mini", pretrained=True,
+                          mlp_layer=timm.layers.SwiGLUPacked, act_layer=torch.nn.SiLU)
+    cfg = timm.data.resolve_data_config({}, model=m)
+    assert cfg["input_size"][1:] == (224, 224), cfg  # our tiles need no resizing
+    return H0Mini(m).eval(), (cfg["mean"], cfg["std"]), None
+
+
+class HFCls(nn.Module):
+    """CLS token of a Hugging Face vision transformer."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, x):
+        return self.model(pixel_values=x).last_hidden_state[:, 0]
+
+
+def _hibou_rename(sd, target):
+    """Map transformers-4 Dinov2 weight names (Hibou's checkpoint) onto the transformers-5 layout of
+    Dinov2WithRegistersModel. The SwiGLU input projection is one matrix in v4 (x1, x2 = chunk(2); silu(x1) * x2)
+    and two in v5 (silu(gate_proj) * up_proj), so it is split in half; shapes are checked when loading."""
+    out = {}
+    for k, v in sd.items():
+        k2 = (k.replace("attention.attention.query", "attention.q_proj")
+               .replace("attention.attention.key", "attention.k_proj")
+               .replace("attention.attention.value", "attention.v_proj")
+               .replace("attention.output.dense", "attention.o_proj"))
+        if ".mlp.weights_in." in k2 and k2 not in target:
+            gate, up = v.chunk(2, dim=0)
+            out[k2.replace("weights_in", "gate_proj")] = gate
+            out[k2.replace("weights_in", "up_proj")] = up
+            continue
+        if ".mlp.weights_out." in k2 and k2 not in target:
+            k2 = k2.replace("weights_out", "down_proj")
+        out[k2] = v
+    return out
+
+
+def hibou_b():
+    """histai/hibou-b ships its own modelling code (trust_remote_code), which imports transformers.onnx and so
+    fails on transformers 5. Its weights are a DINOv2 ViT-B/14 with register tokens, so we load them into
+    transformers' built-in Dinov2WithRegistersModel instead, and fail loudly if any weight does not fit."""
+    import json
+
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
+    from transformers import Dinov2WithRegistersConfig, Dinov2WithRegistersModel
+
+    repo = "histai/hibou-b"
+    raw = json.load(open(hf_hub_download(repo, "config.json")))
+    pre = json.load(open(hf_hub_download(repo, "preprocessor_config.json")))
+    keep = {k: v for k, v in raw.items() if k in Dinov2WithRegistersConfig().to_dict()
+            and k not in ("model_type", "architectures", "auto_map", "transformers_version")}
+    cfg = Dinov2WithRegistersConfig(**keep)
+    assert cfg.num_register_tokens == raw.get("num_register_tokens", 0), raw
+    m = Dinov2WithRegistersModel(cfg)
+    try:
+        sd = load_file(hf_hub_download(repo, "model.safetensors"))
+    except Exception:  # older repos ship only pytorch_model.bin
+        sd = torch.load(hf_hub_download(repo, "pytorch_model.bin"), map_location="cpu", weights_only=True)
+    sd = _hibou_rename({k.removeprefix("dinov2."): v for k, v in sd.items()}, m.state_dict())
+    missing, unexpected = m.load_state_dict(sd, strict=False)
+    missing = [k for k in missing if not k.startswith("pooler")]
+    if missing or unexpected:
+        pat = lambda ks: sorted({re.sub(r"layer\.\d+\.", "layer.N.", k) for k in ks})
+        raise RuntimeError(f"hibou_b weights do not fit.\n missing: {pat(missing)}\n unexpected: {pat(unexpected)}")
+    print(f"hibou_b: {len(sd)} tensors loaded, {cfg.num_register_tokens} register tokens, patch {cfg.patch_size}, "
+          f"processor size {pre.get('size')} crop {pre.get('crop_size')}; tiles fed at 224 px", flush=True)
+    return HFCls(m).eval(), (pre["image_mean"], pre["image_std"]), None
+
+
+ENCODERS = {"kather100k": kather100k, "phikon": phikon, "resnet50": resnet50, "uni": uni,
+            "h0mini": h0mini, "hibou_b": hibou_b}
 
 
 def encode(model, norm, paths, batch=32, device="cpu"):
