@@ -97,6 +97,7 @@ On the public CRC-VAL-HE-7K set (`embed_tiles.py kather100k --check`):
 - **"Debris" (21% of tiles)** is mostly tumour and stroma; **"mucin" (12%)** is violet-stained tumour glands; **"lymphocytes"** are mostly solid tumour sheets; "muscle" and "background" calls are normal mucosa and stroma.
 - **The calls follow the stain, not the tissue.** The classifier calls 34–48% of Indivumed's tiles mucin (AG 48%, AA 34%), against at most 8% at every other institution and at most 4% at every test site. Michigan's two codes come next, at 6–8%: sibling codes tend to move together.
 - Likely cause: Macenko normalisation leaves institution-specific colour behind (`DATA.md` section 7.1), and a ResNet18 trained on one dataset without stain augmentation is sensitive to it.
+- A second likely cause, found later: the classifier was trained at 0.5 µm/px, but our tiles are about 1.1 µm/px (`DATA.md` section 3.2), so it saw them at 2.3× too low a magnification. At that scale tumour nuclei are lymphocyte-sized, which fits its calling solid tumour sheets "lymphocytes".
 
 ### 3.4 The composition model
 
@@ -117,7 +118,8 @@ What this means:
 - Debris carries the "wrong" sign, which fits the classifier calling dense lymphocytes debris.
 - **Decision:** do not use this classifier's composition as features, nor as a tumour gate. As a gate it would drop the third of all tiles it calls debris or mucin, which in Figure 7 are mostly tumour, and it would drop more at some institutions than others. The rule gate (3.1) stays.
 - Ways to get a trustworthy tissue map, still to try:
-  - a tissue probe on Phikon embeddings, trained on the labelled Kather tiles and spot-checked on our tiles the same way;
+  - the same classifier at matched scale: classify 224 px crops of our tiles upsampled 2.3× (`APPROACHES.md` B2);
+  - a tissue probe on Phikon embeddings, trained on the labelled Kather tiles at matched scale and spot-checked on our tiles the same way;
   - re-normalising our tiles to the Kather colour target before classifying (A2);
   - zero-shot concept scores (D4).
 

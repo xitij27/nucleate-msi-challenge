@@ -182,7 +182,7 @@ Answers Q3. Needs only the data. Tile features go in `scripts/bio_features.py`; 
 2. Write `scripts/bio_features.py`. Per tile:
    - colour deconvolution (`skimage.color.rgb2hed`), with the H channel z-scored **within each tile** (A1);
    - nuclei by Otsu thresholding plus a distance-transform watershed, measured with `regionprops`, and GLCM texture;
-   - lymphocytes are small (about 12–14 px), round, dark, homogeneous nuclei.
+   - lymphocytes are small (about 5–6 px across at our ~1.1 µm/px; `DATA.md` 3.2), round, dark, homogeneous nuclei.
 
    Run it on all 17,283 tiles with a process pool (minutes to an hour) and write `derived/tile_bio.csv` for train and test tiles.
 3. Spot-check before modelling, as in `RESULTS.md` 3.3:
@@ -201,6 +201,7 @@ Done when `wp3_bio_enet` is logged with its coefficient signs and leakage meter.
 Answers Q4. Needs `cache/phikon.npz` and the Kather validation tiles (`cache/external/crc_val_he_7k/`). Notebook `08_tissue_concepts.ipynb`.
 
 1. **A tissue probe on Phikon embeddings**, the first open route in `RESULTS.md` 3.4.
+   - Match the scale first: the Kather tiles are 0.5 µm/px, about 2.3× the magnification of ours (`DATA.md` 3.2; `APPROACHES.md` B2 suggests how).
    - Encode CRC-VAL-HE-7K (7,180 labelled tiles, about 9 min) with Phikon. `embed_tiles.py` needs a mode that encodes a folder of class subfolders; its `--check` path does this for `kather100k` only.
    - Fit a multinomial logistic regression and report its 5-fold accuracy per class.
    - Optional: train on the full NCT-CRC-HE-100K (about 11 GB, about 2 h to encode) and check on the 7K set.

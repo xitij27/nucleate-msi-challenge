@@ -149,7 +149,7 @@ Embeddings are computed **once** and cached; all later modelling runs on the cac
 
 - **B1. Rule-based gate.** Drop tiles with `background_frac` > 0.5, `colour_flag == "failure"` or extremely low `sharpness`. Free.
 - **B2. Nine-class tissue classifier from NCT-CRC-HE-100K** (Kather et al. 2018/2019).
-  - Same preparation as our tiles: 224 px, 0.5 µm/px, Macenko.
+  - Prepared like our tiles (224 px, Macenko), but at 0.5 µm/px: about 2.3× the magnification of ours (`DATA.md` section 3.2). Match the scale before applying it, for example by upsampling our tiles 2.3× and classifying 224 px crops.
   - Built from different patients (NCT Biobank / UMM Mannheim, not TCGA), so there is no patient overlap. CC BY 4.0.
   - Classes: ADI (fat), BACK (background), DEB (debris/necrosis), LYM (lymphocytes), MUC (mucus), MUS (smooth muscle), NORM (normal mucosa), STR (tumour stroma), TUM (tumour epithelium).
   - Ready-made weights: TIAToolbox `resnet18-kather100k` (CC BY 4.0). Alternatively, train a logistic-regression probe on our cached embeddings. Validate on the separate CRC-VAL-HE-7K set.
@@ -158,7 +158,7 @@ Embeddings are computed **once** and cached; all later modelling runs on the cac
     2. **composition features** per patient: %LYM, %MUC, %DEB, %STR, %NORM. These map one-to-one onto the hallmarks on slide 3 of the brief.
   - Cost: ResNet18 is lighter than ResNet50, roughly 10 min on the laptop. Interpretability: high.
   - Risk: the classifier's own domain shift onto TCGA. Spot-check its calls on our tiles.
-  - **Measured: the TIAToolbox classifier fails this spot-check.** Its calls follow Indivumed's stain, not the tissue (`RESULTS.md` section 3). The embedding-probe route above remains open.
+  - **Measured: the TIAToolbox classifier fails this spot-check.** Its calls follow Indivumed's stain, not the tissue (`RESULTS.md` section 3). We ran it without matching the scale, though, so it is not ruled out yet. The embedding-probe route above remains open.
 
 ### C. Handcrafted biological features on tumour tiles
 
@@ -166,10 +166,10 @@ Embeddings are computed **once** and cached; all later modelling runs on the cac
 
 - **C1. Nuclear segmentation** (pick one):
   - H-channel Otsu + distance-transform watershed: minutes, classical, sensitive to stain.
-  - StarDist `2D_versatile_he`: better nuclei. Upsample tiles ×2 to about 0.25 µm/px, which is what such models usually expect. Allow a few hours for all tiles on the laptop; less on the NucBox.
+  - StarDist `2D_versatile_he`: better nuclei. Upsample tiles ×3, to about 0.37 µm/px: at native size it misses most nuclei (branch `luis-stardist-lymphocytes`). Allow a few hours for all tiles on the laptop; less on the NucBox.
   - HoVer-Net (TIAToolbox; CoNSeP weights are colorectal, MoNuSAC has a lymphocyte class, PanNuke has an inflammatory class): gives **cell types**, but is too slow on CPU for all tiles. Use it on a subsample, or as a sanity check of the simpler lymphocyte detector.
 - **C2. Tumour-infiltrating lymphocytes**, the strongest single H&E predictor:
-  - A lymphocyte here is a small (~12–14 px), round, dark, homogeneous nucleus.
+  - A lymphocyte here is a small (~5–6 px across), round, dark, homogeneous nucleus.
   - Features: lymphocyte density per tile, and the share of lymphocytes inside or touching epithelium (intraepithelial) vs in stroma.
 - **C3. Mucin.** Pale blue-grey, low-optical-density, low-texture, non-white regions → mucin fraction per tile. Signet-ring cells are optional and hard.
 - **C4. Architecture.**

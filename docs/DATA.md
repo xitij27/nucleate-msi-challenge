@@ -46,7 +46,7 @@ Contents
 **Tiling pipeline (Kather et al. 2019).** The tiles come from the public release "Histological images for MSI vs. MSS classification in gastrointestinal cancer, FFPE samples" (Zenodo, doi 10.5281/zenodo.2530835). That record describes these steps:
 
 1. automatic detection of tumour regions;
-2. tiling into 224 × 224 px patches at 0.5 µm/px;
+2. tiling into 224 × 224 px patches at 0.5 µm/px (our tiles measure about 1.1 µm/px: section 3.2);
 3. colour normalisation with the **Macenko** method;
 4. assignment of each patient to **MSS** (microsatellite stable) or **MSIMUT** ("microsatellite instable or highly mutated");
 5. patient-level randomisation into training and test sets (about 70/30). The **MSS tiles of the training set were randomly undersampled** to balance the classes.
@@ -90,16 +90,20 @@ participant_starter_kit/
 ### 3.2 Image format and physical scale
 
 - All 17,283 files are 224 × 224 px, 8-bit RGB PNG.
-- The resolution is 0.5 µm per pixel, roughly a 20× objective.
-- One tile covers 112 × 112 µm (0.0125 mm²), so 50 tiles cover about 0.63 mm² of tissue. A whole diagnostic slide holds thousands to tens of thousands of such tiles. Each patient is therefore represented by a small sample, which is one reason this task is harder than the full-slide setting of Kather et al. (external AUROC 0.84).
+- **The resolution is about 1.1 µm per pixel, roughly a 10× objective, not the 0.5 µm/px of the source record** (section 2). Three observations agree:
+  - **Measured** (`scripts/resolution_check.py`): small, round, dark nuclei packed together, mostly lymphocytes, are 4.8 px across in our tiles and 9.2–9.6 px in CRC-VAL-HE-7K, which the same lab documents at 0.5 µm/px. That gives 0.96–1.00 µm/px. The method recovers a known 2.28× shrink of the reference tiles as 2.25×.
+  - **Documented:** the lab's later release of the same TCGA cohort cuts tiles of 256 µm edge length (Zenodo, doi 10.5281/zenodo.3832231). 256 µm in 224 px is 1.14 µm/px.
+  - **Segmented:** StarDist nucleus areas on our tiles peak at about 20 px² (branch `luis-stardist-lymphocytes`). That is a lymphocyte at 1.1 µm/px, but smaller than any nucleus at 0.5 µm/px.
+- One tile covers about 250 × 250 µm (0.06 mm²), so 50 tiles cover about 3 mm² of tissue. A whole diagnostic slide holds thousands of such tiles. Each patient is therefore represented by a small sample, which is one reason this task is harder than the full-slide setting of Kather et al. (external AUROC 0.84).
+- Models trained at higher magnification see everything in our tiles too small: the Kather-100K tissue classifier was trained at 0.5 µm/px, 2.3× ours (`APPROACHES.md` B2, `RESULTS.md` section 3), and StarDist's H&E model on 40× images (`APPROACHES.md` C1).
 
 Useful sizes at this resolution:
 
 | Structure | Real size | Pixels |
 |---|---|---|
-| Lymphocyte nucleus | ~6–7 µm | ~12–14 px across, round, dark |
-| Red blood cell | ~7 µm | ~14 px |
-| Tumour epithelial nucleus | ~10–20 µm long | ~20–40 px, elongated, often stacked |
+| Lymphocyte nucleus | ~6–7 µm | ~5–6 px across, round, dark |
+| Red blood cell | ~7 µm | ~6 px |
+| Tumour epithelial nucleus | ~10–20 µm long | ~9–18 px, elongated, often stacked |
 
 **Tile numbers carry no information we can use.** The number after `_tile_` is a running index over train and test combined, assigned in patient-ID order. For example, test patient `TCGA-3L-AA1B` has tiles 001–050 and train patient `TCGA-4N-A93T` has 051–100. Numbers are contiguous within each patient. There are **no spatial coordinates**: we do not know where a tile sat on the slide or which tiles were neighbours.
 
@@ -353,11 +357,11 @@ The stain shows tissue structure. It does **not** measure MSI directly; MSI can 
   - Guidelines recommend MMR/MSI testing for every newly diagnosed colorectal cancer.
 - **Testing.** Immunohistochemistry for the four MMR proteins, PCR of microsatellite markers, or next-generation sequencing. Each needs extra tissue, time and cost, whereas H&E is made for every case anyway. That is the motivation for predicting MSI from H&E.
 
-### 8.3 Histological hallmarks of MSI, and what they look like in a 112 µm tile
+### 8.3 Histological hallmarks of MSI, and what they look like in a 250 µm tile
 
-| Hallmark | What a pathologist sees | In our tiles (0.5 µm/px) | Computable proxy |
+| Hallmark | What a pathologist sees | In our tiles (~1.1 µm/px) | Computable proxy |
 |---|---|---|---|
-| **Tumour-infiltrating lymphocytes (TILs)**: the strongest single H&E predictor (Greenson 2003) | Small lymphocytes *inside* tumour epithelium | Round, dark, uniform nuclei of 12–14 px between elongated tumour nuclei | Density of small round dark nuclei; share inside epithelium vs stroma |
+| **Tumour-infiltrating lymphocytes (TILs)**: the strongest single H&E predictor (Greenson 2003) | Small lymphocytes *inside* tumour epithelium | Round, dark, uniform nuclei of 5–6 px between elongated tumour nuclei | Density of small round dark nuclei; share inside epithelium vs stroma |
 | **Crohn's-like lymphoid reaction** | Lymphoid aggregates at the invasive front | Sheets of densely packed small dark nuclei (lymphocyte-rich tissue) | Fraction of lymphocyte-rich tiles per patient. Tiles are tumour-centred, so these may be under-sampled. |
 | **Mucinous differentiation** | Pools of extracellular mucin (> 50% of the tumour = mucinous adenocarcinoma) | Pale blue-grey, low-texture, acellular areas with floating tumour cells | Fraction of low-density, low-texture, non-white pixels or tiles |
 | **Signet-ring cells** | Intracellular mucin pushing the nucleus to the edge | Round clear cells with crescent-shaped nuclei | Hard at this resolution; optional |
