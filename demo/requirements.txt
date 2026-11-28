@@ -1,0 +1,6 @@
+# The demo's web stack, installed on top of requirements-lock.txt, which stays unchanged (docs/GPU.md):
+#   uv pip install --python .venv/bin/python -r demo/requirements.txt
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn==0.54.0
+python-multipart==0.0.34

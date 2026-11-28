@@ -1,0 +1,8 @@
+[
+  {"patient_id": "TCGA-G4-6304", "title": "Clear MSI call", "note": "MSIMUT, colon, Roswell Park. 49 of 50 tiles are tumour; one of the highest out-of-fold scores."},
+  {"patient_id": "TCGA-AD-6964", "title": "Clear MSI call", "note": "MSIMUT, colon, IGC. Highest out-of-fold score among colon patients with at least 25 tumour tiles."},
+  {"patient_id": "TCGA-AA-A01T", "title": "Clear MSS call", "note": "MSS, colon, Indivumed. Lowest out-of-fold score among colon patients with at least 25 tumour tiles."},
+  {"patient_id": "TCGA-5M-AATE", "title": "Clear MSS call", "note": "MSS, colon, Sao Paulo. Lowest outside Indivumed."},
+  {"patient_id": "TCGA-G4-6299", "title": "Failure: false alarm", "note": "MSS, colon, Roswell Park, yet the most MSI-like MSS patient. What fooled the model?"},
+  {"patient_id": "TCGA-3L-AA1B", "title": "Test patient, no label", "note": "Colon, Albert Einstein: the one test institution with no training patients. First test patient by ID."}
+]

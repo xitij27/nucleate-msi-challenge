@@ -16,6 +16,9 @@ embeddings/
 *.pt
 *.pth
 
+# Brainstorming mockups (local only)
+.superpowers/
+
 # Office / editor lock and temp files
 .~lock.*#
 *~

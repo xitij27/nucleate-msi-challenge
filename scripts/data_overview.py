@@ -74,7 +74,12 @@ STAT_COLS = ["mean_r", "mean_g", "mean_b", "h_mean", "e_mean", "h_p90", "backgro
 
 # ----------------------------------------------------------------------------- per-tile statistics
 def tile_stats(path: str) -> dict:
-    raw = open(path, "rb").read()
+    with open(path, "rb") as f:
+        return tile_stats_bytes(f.read())
+
+
+def tile_stats_bytes(raw: bytes) -> dict:
+    """tile_stats of a file's bytes (the demo app scores uploads that have no path)."""
     im = Image.open(io.BytesIO(raw))
     mode, (w, h) = im.mode, im.size
     rgb = np.asarray(im.convert("RGB"), dtype=np.float32) / 255.0

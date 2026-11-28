@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MSI from H&amp;E</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <button class="brand" id="home" title="Back to the start (Esc)">MSI <span>from H&amp;E</span></button>
+    <div class="status" id="status">connecting…</div>
+  </header>
+
+  <main id="start" class="screen">
+    <section class="intro">
+      <h1>Is this colorectal tumour microsatellite unstable?</h1>
+      <p>Pick a patient from the challenge data, or drop in their tiles. A pathology foundation model reads each tile, and the explanation builds up one panel at a time.</p>
+    </section>
+
+    <section>
+      <h2 class="label">Examples</h2>
+      <div class="examples" id="examples"></div>
+    </section>
+
+    <section class="pick">
+      <div class="search">
+        <h2 class="label">Any patient</h2>
+        <div class="row">
+          <input id="q" type="search" placeholder="Patient ID, e.g. TCGA-AA-3831" autocomplete="off" spellcheck="false">
+          <button id="random" class="btn">Random patient</button>
+        </div>
+        <ul class="hits" id="hits"></ul>
+      </div>
+      <div class="drop" id="drop">
+        <h2 class="label">Or upload tiles</h2>
+        <p>Drop PNG tiles or a folder here. One tile, a patient's set, or several patients at once.</p>
+        <div class="row">
+          <label class="btn">Choose files<input id="files" type="file" accept="image/png,image/*" multiple hidden></label>
+          <label class="btn ghost">Choose folder<input id="folder" type="file" webkitdirectory multiple hidden></label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <main id="result" class="screen" hidden>
+    <div class="switcher" id="switcher" hidden></div>
+    <div class="layout">
+      <nav class="rail" id="rail" aria-label="Explanation panels">
+        <div class="sw on fixed"><i></i>Verdict</div>
+        <button class="sw" data-p="top"><i></i>Top tiles<kbd>1</kbd></button>
+        <button class="sw" data-p="heat"><i></i>Heatmap<kbd>2</kbd></button>
+        <button class="sw" data-p="tissue"><i></i>Tissue mix<kbd>3</kbd></button>
+        <button class="sw" data-p="bio"><i></i>Biology<kbd>4</kbd></button>
+        <button class="sw" data-p="cav"><i></i>Caveats<kbd>5</kbd></button>
+        <p class="keys">→ next panel · ← hide · 0 hide all · Esc start</p>
+      </nav>
+      <div class="stack">
+        <section class="panel shown" id="p-verdict"></section>
+        <section class="panel" id="p-top"></section>
+        <section class="panel" id="p-heat"></section>
+        <section class="panel" id="p-tissue"></section>
+        <section class="panel" id="p-bio"></section>
+        <section class="panel" id="p-cav"></section>
+      </div>
+    </div>
+  </main>
+
+  <div class="busy" id="busy" hidden><div class="spinner"></div><p id="busy-text">Scoring…</p></div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
