@@ -1,0 +1,31 @@
+{
+ "nested_auroc_mean": 0.8170986943164363,
+ "nested_auroc_sd": 0.024459916332446985,
+ "nested_seed_aurocs": [
+  0.8555,
+  0.81,
+  0.8186,
+  0.7792,
+  0.8222
+ ],
+ "naive_best": "ens_auto_top3w",
+ "naive_best_auroc": 0.8657642089093702,
+ "final_choice": "ens_auto_top3w",
+ "final_why": "ensemble within 0.02 of best single (fm_midnight_1x_tumoursel0.7_lr); leakage 0.76 > 0.3 but no site-corrected option within 0.02 -> kept",
+ "final_cv_auroc": 0.8657642089093702,
+ "final_members": [
+  "fm_midnight_1x_tumoursel0.7_lr",
+  "fm_kaikob8_1x_tumoursel_lr",
+  "fm_phikon_2x_tumoursel_lr"
+ ],
+ "final_weights": [
+  0.5,
+  0.25,
+  0.25
+ ],
+ "final_brier_oof": 0.08329832077330322,
+ "prevalence": 0.1811320754716981,
+ "test_prob_mean": 0.19938785150262633,
+ "n_candidates": 98,
+ "rule": "best single; ensemble if within 0.02; site-corrected if leakage>0.3 and within 0.02"
+}

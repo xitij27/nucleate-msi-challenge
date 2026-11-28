@@ -1,0 +1,8 @@
+{
+ "model": "kaikol14",
+ "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb",
+ "min_1x": 1.75,
+ "min_2x": 6.53,
+ "ok": true,
+ "total_min": 8.56
+}

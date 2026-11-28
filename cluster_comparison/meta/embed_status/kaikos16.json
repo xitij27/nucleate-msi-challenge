@@ -1,0 +1,8 @@
+{
+ "model": "kaikos16",
+ "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb",
+ "min_1x": 0.19,
+ "min_2x": 0.51,
+ "ok": true,
+ "total_min": 0.85
+}

@@ -1,0 +1,35 @@
+tss_code,institution,institution_short,tcga_project,study_name
+3L,Albert Einstein Medical Center,Albert Einstein,COAD,Colon adenocarcinoma
+4N,Mary Bird Perkins Cancer Center - Our Lady of the Lake,Mary Bird Perkins,COAD,Colon adenocarcinoma
+5M,University of Sao Paulo,Sao Paulo,COAD,Colon adenocarcinoma
+A6,Christiana Healthcare,Christiana,COAD,Colon adenocarcinoma
+AA,Indivumed,Indivumed,COAD,Colon adenocarcinoma
+AD,International Genomics Consortium,IGC,COAD,Colon adenocarcinoma
+AF,Christiana Healthcare,Christiana,READ,Rectum adenocarcinoma
+AG,Indivumed,Indivumed,READ,Rectum adenocarcinoma
+AH,International Genomics Consortium,IGC,READ,Rectum adenocarcinoma
+AM,Cureline,Cureline,COAD,Colon adenocarcinoma
+AU,St. Joseph's Medical Center-(MD),St. Joseph's,COAD,Colon adenocarcinoma
+AY,UNC,UNC,COAD,Colon adenocarcinoma
+AZ,University of Pittsburgh,Pittsburgh,COAD,Colon adenocarcinoma
+CA,ILSBio,ILSBio,COAD,Colon adenocarcinoma
+CI,University of Pittsburgh,Pittsburgh,READ,Rectum adenocarcinoma
+CK,Harvard,Harvard,COAD,Colon adenocarcinoma
+CL,Harvard,Harvard,READ,Rectum adenocarcinoma
+CM,MSKCC,MSKCC,COAD,Colon adenocarcinoma
+D5,Greater Poland Cancer Center,Greater Poland,COAD,Colon adenocarcinoma
+DC,MSKCC,MSKCC,READ,Rectum adenocarcinoma
+DM,University Of Michigan,Michigan,COAD,Colon adenocarcinoma
+DT,ILSBio,ILSBio,READ,Rectum adenocarcinoma
+DY,University Of Michigan,Michigan,READ,Rectum adenocarcinoma
+EF,Cureline,Cureline,READ,Rectum adenocarcinoma
+EI,Greater Poland Cancer Center,Greater Poland,READ,Rectum adenocarcinoma
+F4,Asterand,Asterand,COAD,Colon adenocarcinoma
+F5,Asterand,Asterand,READ,Rectum adenocarcinoma
+G4,Roswell Park,Roswell Park,COAD,Colon adenocarcinoma
+G5,Roswell Park,Roswell Park,READ,Rectum adenocarcinoma
+NH,Candler,Candler,COAD,Colon adenocarcinoma
+QG,BLN - Baylor,Baylor,COAD,Colon adenocarcinoma
+QL,University of Chicago,Chicago,COAD,Colon adenocarcinoma
+SS,Medical College of Georgia,Med. Coll. Georgia,COAD,Colon adenocarcinoma
+WS,University of Kansas,Kansas,COAD,Colon adenocarcinoma

@@ -1,0 +1,9 @@
+{
+ "hardware": "GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb), 26 jobs",
+ "gpu_minutes_total": 74.7,
+ "feat_runtime_min": 74.7,
+ "interpretable": "no",
+ "family": "CNN fine-tune",
+ "rep": "resnet_mean",
+ "aggregation": "top5"
+}

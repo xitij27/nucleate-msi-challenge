@@ -1,0 +1,22 @@
+{
+ "name": "resnet_mean",
+ "n": 248,
+ "n_err": 134,
+ "frac_err_sibling": 0.2835820895522388,
+ "expected_frac_sibling": 0.07178210308526939,
+ "sites_with_sibling": [
+  "AA",
+  "AD",
+  "AF",
+  "AG",
+  "AH",
+  "AZ",
+  "CA",
+  "CK",
+  "D5",
+  "DC",
+  "DM",
+  "F5",
+  "G4"
+ ]
+}

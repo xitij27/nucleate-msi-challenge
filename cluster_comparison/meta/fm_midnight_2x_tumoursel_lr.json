@@ -1,0 +1,11 @@
+{
+ "hardware": "GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb) embed + CPU LR",
+ "feat_runtime_min": 28.02,
+ "interpretable": "no",
+ "family": "foundation model tumour-selected",
+ "fm": "midnight",
+ "rep": "fm_midnight_2x_tumoursel_lr",
+ "res": "2x",
+ "pooling": "mean over TUM tiles/crops",
+ "eval_runtime_min": 3.66
+}

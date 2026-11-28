@@ -1,0 +1,6 @@
+{
+ "model": "hoptimus1",
+ "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb",
+ "ok": false,
+ "error": "GatedRepoError: 401 Client Error. (Request ID: Root=1-6b09f9ee-29c987422cc9a47050a564f4;c11643f9-f52d-4587-b970-192692bf0a08)\n\nCannot access gated repo for url https://huggingface.co/bioptimus/H-optimus-1/resolve/main/config.json.\nAccess to model bioptimus/H-optimus-1 is restricted. You must have access to it and be authenticated to access it. Please log in."
+}

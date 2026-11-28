@@ -1,0 +1,7 @@
+{
+ "hardware": "CPU (htc-el10 array, 40 tasks)",
+ "interpretable": "partly",
+ "family": "texture",
+ "rep": "texture",
+ "eval_runtime_min": 0.1
+}

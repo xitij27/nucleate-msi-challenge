@@ -1,0 +1,11 @@
+{
+ "family": "ensemble",
+ "members": [
+  "fm_midnight_1x_tumoursel_lr",
+  "fm_phikon_2x_tumoursel_combat_lr"
+ ],
+ "feat_runtime_min": 34.1,
+ "hardware": "GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb) embed + CPU LR",
+ "interpretable": "no",
+ "rep": "fm_phikon_2x_tumoursel_combat"
+}

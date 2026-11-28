@@ -1,0 +1,8 @@
+{
+ "hardware": "CPU (M5 Pro, 7 proc StarDist)",
+ "feat_runtime_min": 22.0,
+ "interpretable": "yes",
+ "family": "Track A",
+ "rep": "trackA_bio",
+ "eval_runtime_min": 0.01
+}

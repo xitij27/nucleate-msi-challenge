@@ -1,0 +1,10 @@
+{
+ "hardware": "GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb) embed + CPU LR",
+ "feat_runtime_min": 0.98,
+ "interpretable": "yes",
+ "family": "zero-shot concepts",
+ "fm": "plip",
+ "rep": "zeroshot_plip_2x_lr",
+ "res": "2x",
+ "eval_runtime_min": 0.06
+}
