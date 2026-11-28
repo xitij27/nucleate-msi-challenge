@@ -1,0 +1,26 @@
+seed,fold,choice,why,inner_auc,n_outer,pos_outer
+0,0,ens_auto_top3w,ensemble within 0.02 of best single (fm_midnight_1x_tumoursel0.7_lr); leakage 0.76 > 0.3 but no site-corrected option within 0.02 -> kept,0.8802083333333333,1,0
+0,1,ens_auto_top2,ensemble within 0.02 of best single (fm_midnight_2x_tumoursel_lr); leakage 0.66 > 0.3 but no site-corrected option within 0.02 -> kept,0.8745948641236598,32,6
+0,2,ens_auto_top3w,ensemble within 0.02 of best single (fm_midnight_1x_tumoursel_lr); leakage 0.73 > 0.3 but no site-corrected option within 0.02 -> kept,0.8501140436624307,46,15
+0,3,ens_auto_top3w,ensemble within 0.02 of best single (fm_midnight_1x_mean_lr); leakage 0.75 > 0.3 but no site-corrected option within 0.02 -> kept,0.8995370370370371,127,18
+0,4,ens_midnight_phikon,ensemble within 0.02 of best single (fm_midnight_2x_tumoursel_lr); leakage 0.63 > 0.3 but no site-corrected option within 0.02 -> kept,0.8627360663288808,59,9
+1,0,ens_auto_top3w,ensemble within 0.02 of best single (fm_midnight_ms_tumoursel_lr); leakage 0.76 > 0.3 but no site-corrected option within 0.02 -> kept,0.8782998423955869,2,1
+1,1,ens_auto_top3w,ensemble within 0.02 of best single (fm_ctranspath_1x_tumoursel_lr); leakage 0.67 > 0.3 but no site-corrected option within 0.02 -> kept,0.8331821617535903,41,13
+1,2,ens_auto_top2,ensemble within 0.02 of best single (fm_midnight_1x_meanq_lr); leakage 0.57 > 0.3 but no site-corrected option within 0.02 -> kept,0.9005505364201015,60,4
+1,3,ens_auto_top3w,ensemble within 0.02 of best single (fm_lunits8_2x_tumoursel_combat_lr),0.8608198924731184,39,8
+1,4,ens_auto_top3w,ensemble within 0.02 of best single (fm_phikon_2x_mean_combat_lr); leakage 0.69 > 0.3 but no site-corrected option within 0.02 -> kept,0.8783156498673741,123,22
+2,0,ens_auto_top2,ensemble within 0.02 of best single (fm_kaikob8_1x_tumoursel_combat_lr); leakage 0.57 > 0.3 -> site-corrected ens_auto_top2,0.8647328548644337,8,0
+2,1,ens_auto_top3w,ensemble within 0.02 of best single (fm_phikon_2x_meanq_lr); leakage 0.73 > 0.3 but no site-corrected option within 0.02 -> kept,0.9195454545454544,125,18
+2,2,fm_kaikob8_1x_tumoursel_combat_lr,ensemble within 0.02 of best single (fm_kaikob8_1x_tumoursel_combat_lr); leakage 0.83 > 0.3 -> site-corrected fm_kaikob8_1x_tumoursel_combat_lr,0.8168339768339768,53,11
+2,3,ens_auto_top2,ensemble within 0.02 of best single (fm_midnight_1x_tumoursel0.3_lr); leakage 0.73 > 0.3 but no site-corrected option within 0.02 -> kept,0.8918685121107266,61,14
+2,4,ens_auto_top3w,ensemble within 0.02 of best single (fm_kaikob8_1x_tumoursel_lr); leakage 0.76 > 0.3 but no site-corrected option within 0.02 -> kept,0.8677610579115367,18,5
+3,0,ens_auto_top3w,ensemble within 0.02 of best single (fm_midnight_2x_tumoursel_lr); leakage 0.73 > 0.3 but no site-corrected option within 0.02 -> kept,0.8729958656851871,7,1
+3,1,ens_auto_top2,ensemble within 0.02 of best single (fm_phikon_2x_tumoursel_combat_lr); leakage 0.57 > 0.3 but no site-corrected option within 0.02 -> kept,0.877477944992216,13,1
+3,2,ens_auto_top2,ensemble within 0.02 of best single (fm_phikon_2x_tumoursel_sitestd_lr); leakage 0.73 > 0.3 -> site-corrected ens_auto_top2,0.8761498917748918,53,4
+3,3,ens_auto_top3w,ensemble within 0.02 of best single (fm_phikoncm_2x_mean_lr); leakage 0.74 > 0.3 but no site-corrected option within 0.02 -> kept,0.911214953271028,132,22
+3,4,ens_auto_top3w,ensemble within 0.02 of best single (fm_phikon_2x_mean_lr); leakage 0.75 > 0.3 but no site-corrected option within 0.02 -> kept,0.8704600484261501,60,20
+4,0,ens_auto_top2,ensemble within 0.02 of best single (fm_kaikob8_1x_tumoursel_lr); leakage 0.76 > 0.3 but no site-corrected option within 0.02 -> kept,0.8974729938271605,1,0
+4,1,fm_kaikob8_1x_tumoursel_combat_lr,ensemble within 0.02 of best single (fm_kaikob8_1x_tumoursel_combat_lr); leakage 0.63 > 0.3 -> site-corrected fm_kaikob8_1x_tumoursel_combat_lr,0.8565855181023719,51,12
+4,2,ens_auto_top3w,ensemble within 0.02 of best single (fm_midnight_1x_mean_lr); leakage 0.73 > 0.3 but no site-corrected option within 0.02 -> kept,0.8933836749370728,135,21
+4,3,fm_kaikob8_1x_tumoursel_combat_lr,ensemble within 0.02 of best single (fm_kaikob8_1x_tumoursel_combat_lr); leakage 0.59 > 0.3 -> site-corrected fm_kaikob8_1x_tumoursel_combat_lr,0.8626432391138273,43,13
+4,4,ens_auto_top2,ensemble within 0.02 of best single (fm_midnight_1x_meanq_lr); leakage 0.57 > 0.3 but no site-corrected option within 0.02 -> kept,0.9018194706994328,35,2

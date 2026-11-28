@@ -1,0 +1,4 @@
+name,mean,std,min,max,count
+fm_midnight_1x_tumoursel_lr,0.512,0.062,0.394,0.63,20
+fm_phikon_2x_tumoursel_lr,0.502,0.055,0.392,0.633,20
+trackA_bio_enet,0.505,0.069,0.379,0.657,20

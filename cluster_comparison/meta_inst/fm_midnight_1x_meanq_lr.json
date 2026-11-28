@@ -1,0 +1,15 @@
+{
+ "hardware": "GPU (NVIDIA RTX PRO 4500 Blackwell Server Edition MIG 1g.16gb) embed + CPU LR",
+ "feat_runtime_min": 28.02,
+ "interpretable": "no",
+ "family": "foundation model",
+ "fm": "midnight",
+ "rep": "fm_midnight_1x_meanq_lr",
+ "res": "1x",
+ "pooling": "meanq",
+ "nested_inner": true,
+ "cv_grouping": "institution",
+ "leak_site": 0.5715147769528538,
+ "leak_inst": 0.6205836845274806,
+ "eval_runtime_min": 34.99
+}

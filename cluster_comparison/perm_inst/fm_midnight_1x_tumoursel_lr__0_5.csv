@@ -1,0 +1,6 @@
+name,perm,auroc
+fm_midnight_1x_tumoursel_lr,0,0.5522273425499232
+fm_midnight_1x_tumoursel_lr,1,0.4978878648233487
+fm_midnight_1x_tumoursel_lr,2,0.4422043010752688
+fm_midnight_1x_tumoursel_lr,3,0.595526113671275
+fm_midnight_1x_tumoursel_lr,4,0.48713517665130573

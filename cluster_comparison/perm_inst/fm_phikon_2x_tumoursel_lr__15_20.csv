@@ -1,0 +1,6 @@
+name,perm,auroc
+fm_phikon_2x_tumoursel_lr,15,0.5357142857142857
+fm_phikon_2x_tumoursel_lr,16,0.48175883256528423
+fm_phikon_2x_tumoursel_lr,17,0.5528993855606759
+fm_phikon_2x_tumoursel_lr,18,0.3919930875576037
+fm_phikon_2x_tumoursel_lr,19,0.43097158218125964

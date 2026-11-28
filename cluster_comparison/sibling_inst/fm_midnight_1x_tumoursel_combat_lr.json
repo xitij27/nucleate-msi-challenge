@@ -1,0 +1,22 @@
+{
+ "name": "fm_midnight_1x_tumoursel_combat_lr",
+ "n": 248,
+ "n_err": 241,
+ "frac_err_sibling": 0.08298755186721991,
+ "expected_frac_sibling": 0.03516305607725016,
+ "sites_with_sibling": [
+  "AA",
+  "AD",
+  "AF",
+  "AG",
+  "AH",
+  "AZ",
+  "CA",
+  "CK",
+  "D5",
+  "DC",
+  "DM",
+  "F5",
+  "G4"
+ ]
+}

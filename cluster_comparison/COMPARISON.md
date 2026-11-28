@@ -1,5 +1,93 @@
 # MSI from H&E tiles: side-by-side comparison of all approaches
 
+## Overnight: institution-grouped results
+
+**Why we changed the folds.** Several hospitals contribute under two TCGA site codes:
+- Indivumed AA+AG
+- Roswell Park G4+G5
+- IGC AD+AH
+- Michigan DM+DY
+- ILSBio CA+DT
+
+Grouping the folds by site code can therefore put the same institution in both the training and the evaluation fold. The overnight run re-scores everything with **folds grouped by institution** (`splits_institution.csv`): `StratifiedGroupKFold(5)` on 21 institutions, 5 seeds. For every approach it also reports colon-only (COAD) AUROC, within-institution AUROC, and leakage at site-code and institution level. The site-grouped rows stay in `results.csv`, marked `cv_grouping = site`.
+
+**What we found.**
+- **Grouping by institution changes almost nothing** (`plots/site_vs_institution.png`).
+  - Most approaches score within ±0.03 of their site-grouped AUROC; many are slightly *higher*.
+  - Midnight 1x tumour tiles: 0.847 (site-grouped) → 0.855 (institution-grouped).
+  - Track A: 0.743 → 0.772.
+- **Controls** (`control_*.csv`):
+  - *Label permutation:* 20 permutations, labels shuffled, folds kept. AUROC is 0.51 ± 0.06 (Midnight), 0.50 ± 0.06 (Phikon) and 0.51 ± 0.07 (Track A). The pipeline does not create signal from nothing.
+  - *Bag size:* all MSI patients have exactly 50 tiles, while some MSS patients have fewer. Subsampling every patient to at most 40 tiles gives:
+    - Midnight 0.856 (full 0.855)
+    - Midnight mean pooling 0.844 (0.844)
+    - Phikon 0.811 (0.819)
+    - ResNet 0.667 (0.680)
+
+    So tile count does not drive the results.
+  - *Sibling codes:* when a site classifier (built on the patient embedding) is wrong, it picks a sibling code of the same institution 41% of the time (Midnight, Phikon). Chance would be 8–9%. Sibling codes really do look alike, which confirms that institution grouping is the right choice.
+- **Honest model selection (nested CV).**
+  - *Naive "pick the best of 95 configurations + ensembles":* 0.866.
+  - *Nested estimate of the whole selection procedure:* **0.817 ± 0.023**. The pre-registered rule is applied inside each outer institution fold, using only that fold's inner CV (see `nested.py`, `nested_selection_log.csv`).
+  - The gap of ~0.05 is the price of choosing among many models. **0.82 is the number to quote for "what to expect on new hospitals".**
+- **Pre-registered submission rule → `submission_final.csv`.**
+  - The rule picks `ens_auto_top3w`. This is a rank-average of Midnight 1x tumour tiles (p(TUM) > 0.7, weight 0.5), kaiko ViT-B/8 1x tumour tiles (0.25) and Phikon 2x tumour crops (0.25). The members and weights were chosen by the procedure itself.
+  - Institution-grouped CV AUROC 0.866. Colon-only 0.894; within-institution 0.917.
+  - It is an ensemble within 0.02 of the best single model. Its leakage (0.76) is above 0.3, but no site-corrected option was within 0.02, so the rule keeps it. The best site-corrected option is Midnight + ComBat, at 0.835.
+  - `prob_msi` is a **calibrated probability**: Platt scaling on the seed-averaged out-of-fold scores. OOF Brier score 0.083, versus 0.148 for always predicting the base rate. Mean predicted test probability 0.20; train prevalence 0.18.
+
+| institution-grouped CV | AUROC | colon only | within institution | site leakage | tests saved @90% sens. |
+|---|---|---|---|---|---|
+| **nested estimate of the whole selection** | **0.817 ± 0.023** | 0.864 | 0.877 | – | 31% |
+| **final choice `ens_auto_top3w`** (naive CV) | 0.866 ± 0.013 | 0.894 | 0.917 | 0.76 | 52% |
+| Midnight 1x, tumour tiles p>0.7 | 0.858 ± 0.016 | 0.895 | 0.935 | 0.61 | 54% |
+| Midnight 1x, tumour tiles p>0.5 | 0.855 ± 0.018 | 0.889 | 0.930 | 0.63 | 49% |
+| Midnight + Phikon ensemble (last night's submission) | 0.855 ± 0.017 | 0.892 | 0.922 | 0.63 | 41% |
+| Top-k MIL, fixed 12 epochs, 5-seed ensemble, Midnight tumour tiles | 0.851 ± 0.009 | 0.874 | 0.904 | – | 49% |
+| Midnight 1x + 2x multi-scale | 0.848 ± 0.024 | 0.884 | 0.932 | 0.63 | 48% |
+| Midnight 1x, all tissue tiles | 0.844 ± 0.015 | 0.886 | 0.912 | 0.63 | 52% |
+| kaiko ViT-B/8 1x, tumour tiles (new) | 0.836 ± 0.017 | 0.860 | 0.881 | 0.66 | 37% |
+| Midnight 1x tumour + ComBat (site-corrected) | 0.835 ± 0.016 | 0.878 | 0.919 | **0.03** | 42% |
+| Phikon 2x tumour crops | 0.819 ± 0.010 | 0.855 | 0.887 | 0.76 | 40% |
+| Phikon CLS+mean / Lunit ViT-S/8 / CTransPath / kaiko ViT-S/16 (new) | 0.80–0.81 | 0.83–0.84 | 0.84–0.86 | 0.6–0.7 | 23–37% |
+| Track A elastic-net | 0.772 ± 0.004 | 0.782 | 0.820 | 0.30 | 20% |
+| Midnight **CLS token only** (ablation) | 0.764 ± 0.022 | 0.815 | 0.897 | 0.67 | 28% |
+| ImageNet ResNet-50 | 0.680 ± 0.011 | 0.692 | 0.744 | 0.45 | 13% |
+| Starter baseline | 0.481 ± 0.041 | 0.450 | 0.533 | 0.29 | 8% |
+
+All 100+ rows are in `results.csv`; the plot is `plots/auroc_institution.png`.
+
+**Improvements tried overnight (open models only):**
+- *Tumour-selection threshold* (0.3 / 0.5 / 0.7): 0.848 / 0.855 / 0.858. Flat; nested CV chose freely between them.
+- *1x+2x multi-scale:* 0.848, no gain.
+- *CLS + mean patch tokens* is essential for Midnight: CLS alone gives 0.764, the concatenation 0.855.
+  - For Phikon, adding the patch-token mean did not help (0.809 vs 0.819).
+- *Midnight test-time augmentation* (8 flips/rotations): see the end-of-night update in `MORNING.md`.
+- *New open encoders:*
+  - kaiko ViT-B/8: 0.836, the best new one.
+  - CTransPath 0.797, Lunit DINO ViT-S/8 0.799, kaiko ViT-S/16 0.802, kaiko ViT-L/14 0.768.
+  - Hibou-B and all MahmoodLab, Paige and Bioptimus models are gated, so they were skipped.
+  - New encoders use Midnight's NCT tumour classifier for tile selection.
+- *Fixed-epoch MIL with 5-seed ensembles* (Priority 5). Removing the noisy early stopping lifts MIL from about 0.73 to **0.85 (top-k)** and 0.84 (ABMIL). It is now competitive, but not better than pooling + logistic regression. It has no inner OOF, so it was not a nested-selection candidate.
+
+**Biology bridge** (`bridge_*.csv`, `plots/bridge_montage.png`):
+- *Tile score:* a tile-level MSI score from Midnight (trained in-fold with patient labels) reaches a patient AUROC of 0.84 on its own.
+- *Correlation with Track A tile features* (Spearman, all tiles / within patient):
+  - higher with intra-epithelial TIL density (0.29 / 0.18), lymphocyte density (0.25 / 0.16), lymphocyte share (0.20 / 0.14) and stroma share (0.20 / 0.14);
+  - lower with large non-lymphocyte nuclei (−0.33 / −0.19), nuclear eccentricity (−0.23) and epithelium share (−0.22).
+- Midnight embeddings predict Track A's intra-epithelial TIL density per tile with R² = 0.59 under institution-grouped CV (epithelium share 0.67). They predict the lymphocyte share of nuclei only weakly (R² 0.08, Spearman 0.53).
+- *Montage of extreme tiles:* the most MSI-like tiles of MSI patients have a median of 1115 intra-epithelial lymphocytes/mm², versus 691 for the least MSI-like tiles of MSS patients (all tiles: 761).
+- *Reading:* the foundation model picks up the same TIL and nuclear-landscape biology as Track A, plus more that Track A does not measure.
+
+**Caveat for the test set.**
+- 94 of the 95 test patients come from institutions that are *also* in training, under a different site code: Christiana A6 vs AF, MSKCC CM vs DC, Greater Poland EI vs D5, Asterand F4 vs F5, Pittsburgh, Harvard, Cureline.
+- So the original site-grouped CV mimics the test situation more closely, and institution-grouped CV is the conservative estimate.
+- 22 test patients have rectal cancer (READ). Training has only 2 MSI rectal cases, so performance on rectum is unknown.
+
+---
+
+# (Previous, site-grouped comparison, kept for reference)
+
 **Bottom line.** Embeddings from an open pathology foundation model clearly beat everything else under leave-hospital-out validation. Track A's hand-built biological features are second. The best single model reaches a **patient AUROC of 0.85 ± 0.01**:
 - **Model:** kaiko.ai *Midnight*, native resolution, tumour tiles only, logistic regression.
 - **Benchmark:** 0.69. Track A scores 0.74.

@@ -1,0 +1,6 @@
+target,r2_institution_cv,spearman
+lymph_frac_nuclei,0.083,0.533
+til_epi_density,0.589,0.771
+lymph_clark_evans,0.101,0.396
+epi_frac,0.666,0.834
+mucin_frac,-0.020,0.278

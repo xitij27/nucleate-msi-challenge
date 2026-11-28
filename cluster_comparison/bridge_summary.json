@@ -1,0 +1,13 @@
+{
+ "model": "midnight",
+ "n_tiles": 11101,
+ "patient_auroc_mean_tile_score_tumour_tiles": 0.8377041068777832,
+ "tile_auroc_vs_patient_label": 0.7825460810237559,
+ "probe": {
+  "lymph_frac_nuclei": 0.083,
+  "til_epi_density": 0.589,
+  "lymph_clark_evans": 0.101,
+  "epi_frac": 0.666,
+  "mucin_frac": -0.02
+ }
+}

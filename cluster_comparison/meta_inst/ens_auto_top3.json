@@ -1,0 +1,13 @@
+{
+ "family": "ensemble",
+ "members": [
+  "fm_midnight_1x_tumoursel0.7_lr",
+  "fm_kaikob8_1x_tumoursel_lr",
+  "fm_phikon_2x_tumoursel_lr"
+ ],
+ "weights": null,
+ "cv_grouping": "institution",
+ "leak_site": 0.7593284811918577,
+ "selected_inside_cv": true,
+ "leak_inst": 0.7653127597971607
+}

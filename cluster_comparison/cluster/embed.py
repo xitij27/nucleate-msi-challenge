@@ -71,6 +71,59 @@ def load_model(name):
             h = m(pixel_values=x).last_hidden_state
             return torch.cat([h[:, 0], h[:, 1:].mean(1)], dim=-1)
         return f, m, ((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))
+    timm_open = {"lunits8": "hf-hub:1aurent/vit_small_patch8_224.lunit_dino",
+                 "kaikos16": "hf-hub:1aurent/vit_small_patch16_224.kaiko_ai_towards_large_pathology_fms",
+                 "kaikob8": "hf-hub:1aurent/vit_base_patch8_224.kaiko_ai_towards_large_pathology_fms",
+                 "kaikol14": "hf-hub:1aurent/vit_large_patch14_reg4_224.kaiko_ai_towards_large_pathology_fms"}
+    if name in timm_open:
+        m = timm.create_model(timm_open[name], pretrained=True, num_classes=0, dynamic_img_size=True)
+        cfg = timm.data.resolve_data_config({}, model=m)
+        npref = getattr(m, "num_prefix_tokens", 1)
+
+        def f(x):
+            h = m.forward_features(x)
+            return torch.cat([h[:, 0], h[:, npref:].mean(1)], dim=-1)  # CLS + mean patch tokens
+        return f, m, (tuple(cfg["mean"]), tuple(cfg["std"]))
+    if name == "ctranspath":
+        class ConvStem(torch.nn.Module):
+            def __init__(self, img_size=224, patch_size=4, in_chans=3, embed_dim=768, norm_layer=None, **kw):
+                super().__init__()
+                img_size = img_size[0] if isinstance(img_size, (list, tuple)) else img_size
+                patch_size = patch_size[0] if isinstance(patch_size, (list, tuple)) else patch_size
+                self.img_size, self.patch_size = (img_size, img_size), (patch_size, patch_size)
+                self.grid_size = (img_size // patch_size, img_size // patch_size)
+                self.num_patches = self.grid_size[0] * self.grid_size[1]
+                stem, i, o = [], 3, embed_dim // 8
+                for _ in range(2):
+                    stem += [torch.nn.Conv2d(i, o, 3, 2, 1, bias=False), torch.nn.BatchNorm2d(o), torch.nn.ReLU(True)]
+                    i, o = o, o * 2
+                stem.append(torch.nn.Conv2d(i, embed_dim, 1))
+                self.proj = torch.nn.Sequential(*stem)
+                self.norm = norm_layer(embed_dim) if norm_layer else torch.nn.Identity()
+
+            def forward(self, x):
+                return self.norm(self.proj(x).permute(0, 2, 3, 1))
+        m = timm.create_model("hf-hub:1aurent/swin_tiny_patch4_window7_224.CTransPath", pretrained=True,
+                              embed_layer=ConvStem, num_classes=0)
+        return m, m, IMNET
+    if name == "phikoncm":  # Phikon CLS + mean patch tokens
+        from transformers import AutoModel
+        m = AutoModel.from_pretrained("owkin/phikon")
+
+        def f(x):
+            h = m(pixel_values=x).last_hidden_state
+            return torch.cat([h[:, 0], h[:, 1:].mean(1)], dim=-1)
+        return f, m, IMNET
+    if name == "midnighttta":  # Midnight, 8 dihedral views averaged (test-time augmentation)
+        fwd, m, norm = load_model("midnight")
+
+        def f(x):
+            outs = []
+            for k in range(4):
+                xr = torch.rot90(x, k, dims=(2, 3))
+                outs += [fwd(xr), fwd(torch.flip(xr, dims=(3,)))]
+            return torch.stack(outs).mean(0)
+        return f, m, norm
     if name == "plip":
         from transformers import CLIPModel
         m = CLIPModel.from_pretrained("vinid/plip")
@@ -145,7 +198,8 @@ def main():
     paths = [str(B / "data/images_train" / i) for i in tr.image_id] + [str(B / "data/images_test" / i)
                                                                         for i in te.image_id]
     bs = int(os.environ.get("BS", 64))
-    for mode in ("1x", "2x"):
+    modes = ("1x",) if name == "midnighttta" or "--1x" in sys.argv else ("1x", "2x")
+    for mode in modes:
         f = OUT / f"{name}_{mode}.npy"
         if f.exists():
             continue

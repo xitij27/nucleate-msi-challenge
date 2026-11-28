@@ -31,6 +31,17 @@ DATA = ROOT / "data"
 COMP = Path(os.environ.get("MSI_COMP", HERE))
 SEEDS = [0, 1, 2, 3, 4]
 N_FOLDS = 5
+# CV grouping: "site" (TCGA tissue-source-site code, original comparison) or "institution"
+# (site codes of the same institution merged, e.g. Indivumed AA+AG; from tcga_tss_codes.csv).
+GROUP = os.environ.get("MSI_GROUP", "site")
+SUFFIX = "" if GROUP == "site" else "_inst"
+
+
+def odir(kind):
+    """Output directory for oof / test_pred / meta / inner, separate per grouping."""
+    d = COMP / f"{kind}{SUFFIX}"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 # ----------------------------------------------------------------------------- data
@@ -50,28 +61,45 @@ def patients():
         n_tiles=("image_id", "size")).reset_index()
     p["y"] = (p["label"] == "MSIMUT").astype(float)
     p.loc[p.split == "test", "y"] = np.nan
+    tss = COMP / "tcga_tss_codes.csv"
+    if tss.exists():
+        m = pd.read_csv(tss).set_index("tss_code")
+        p["institution"] = p.site.map(m.institution_short).fillna(p.site)
+        p["project"] = p.site.map(m.tcga_project)
     return p
 
 
-def make_splits(force=False):
-    path = COMP / "splits.csv"
+def make_splits(force=False, group=None):
+    group = group or GROUP
+    path = COMP / ("splits.csv" if group == "site" else "splits_institution.csv")
     if path.exists() and not force:
-        return pd.read_csv(path)
-    p = patients()
-    p = p[p.split == "train"].reset_index(drop=True)
-    out = p[["patient_id", "site", "y"]].copy()
-    for s in SEEDS:
-        sgkf = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=s)
-        fold = np.full(len(p), -1)
-        for k, (_, te) in enumerate(sgkf.split(p, p.y.astype(int), groups=p.site)):
-            fold[te] = k
-        out[f"fold_seed{s}"] = fold
-    out.to_csv(path, index=False)
+        out = pd.read_csv(path)
+    else:
+        p = patients()
+        p = p[p.split == "train"].reset_index(drop=True)
+        out = p[["patient_id", "site", "institution", "project", "y"]].copy()
+        for s in SEEDS:
+            sgkf = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=s)
+            fold = np.full(len(p), -1)
+            for k, (_, te) in enumerate(sgkf.split(p, p.y.astype(int), groups=p[group])):
+                fold[te] = k
+            out[f"fold_seed{s}"] = fold
+        out.to_csv(path, index=False)
+    if "institution" not in out.columns:  # old site splits file
+        pi = patients().set_index("patient_id")
+        out["institution"] = out.patient_id.map(pi.institution)
+        out["project"] = out.patient_id.map(pi.project)
+    out["group"] = out[group]
     return out
 
 
+_SPLITS = {}
+
+
 def get_splits():
-    return make_splits()
+    if GROUP not in _SPLITS:
+        _SPLITS[GROUP] = make_splits()
+    return _SPLITS[GROUP].copy()
 
 
 # ----------------------------------------------------------------------------- models
@@ -123,7 +151,7 @@ def cv_patient_table(name, table: pd.DataFrame, feature_cols=None, pca=None, C=N
     Xtr = table.loc[tr_ids, feature_cols].to_numpy(float)
     Xte = table.loc[te_ids, feature_cols].to_numpy(float)
     y = sp.y.values.astype(int)
-    g = sp.site.values
+    g = sp.group.values
     if fit_fn is None:
         fit_fn = lambda X, yy, gg, s: fit_lr_inner(X, yy, gg, pca=pca, C=C, seed=s)[0]
     rows = []
@@ -144,16 +172,14 @@ def cv_patient_table(name, table: pd.DataFrame, feature_cols=None, pca=None, C=N
 
 
 def save_preds(name, oof, test, runtime_min=None, meta=None):
-    (COMP / "oof").mkdir(exist_ok=True, parents=True)
-    (COMP / "test_pred").mkdir(exist_ok=True, parents=True)
-    oof.to_csv(COMP / "oof" / f"{name}.csv", index=False)
-    test.to_csv(COMP / "test_pred" / f"{name}.csv", index=False)
+    oof.to_csv(odir("oof") / f"{name}.csv", index=False)
+    if test is not None:
+        test.to_csv(odir("test_pred") / f"{name}.csv", index=False)
     if meta is not None or runtime_min is not None:
-        (COMP / "meta").mkdir(exist_ok=True, parents=True)
         m = dict(meta or {})
         if runtime_min is not None:
             m["eval_runtime_min"] = round(runtime_min, 2)
-        mp = COMP / "meta" / f"{name}.json"
+        mp = odir("meta") / f"{name}.json"
         old = json.loads(mp.read_text()) if mp.exists() else {}
         old.update(m)
         mp.write_text(json.dumps(old, indent=1))
@@ -216,13 +242,13 @@ def tests_saved_curve(y, p):
     return pd.DataFrame(rows, columns=["sensitivity", "frac_skip", "msi_missed"])
 
 
-def site_leakage(rep: pd.DataFrame, min_pat=7, pca=32, seed=0):
+def site_leakage(rep: pd.DataFrame, min_pat=7, pca=32, seed=0, target="site", return_pred=False):
     """Balanced accuracy for predicting hospital site from a patient representation (train patients,
     sites with >= min_pat patients, 5-fold patient-level stratified CV). Chance = 1/#sites."""
     rep = rep.set_index("patient_id") if "patient_id" in rep.columns else rep
     sp = get_splits().set_index("patient_id")
     ids = [i for i in sp.index if i in rep.index]
-    site = sp.loc[ids, "site"]
+    site = sp.loc[ids, target]
     keep = site.map(site.value_counts()) >= min_pat
     ids = list(site.index[keep])
     X = rep.loc[ids].select_dtypes("number").to_numpy(float)
@@ -236,6 +262,8 @@ def site_leakage(rep: pd.DataFrame, min_pat=7, pca=32, seed=0):
         steps.append(LogisticRegression(C=1.0, class_weight="balanced", max_iter=5000))
         m = make_pipeline(*steps).fit(X[a], s[a])
         pred[b] = m.predict(X[b])
+    if return_pred:
+        return s, pred
     return float(balanced_accuracy_score(s, pred)), 1.0 / len(np.unique(s))
 
 

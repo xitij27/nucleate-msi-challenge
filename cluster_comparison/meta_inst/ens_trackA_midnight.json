@@ -1,0 +1,12 @@
+{
+ "family": "ensemble",
+ "members": [
+  "trackA_bio_enet",
+  "fm_midnight_1x_tumoursel_lr"
+ ],
+ "weights": null,
+ "cv_grouping": "institution",
+ "leak_site": 0.6282810917175154,
+ "selected_inside_cv": false,
+ "leak_inst": 0.6307379162606599
+}

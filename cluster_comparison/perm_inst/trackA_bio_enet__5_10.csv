@@ -1,0 +1,6 @@
+name,perm,auroc
+trackA_bio_enet,5,0.5630760368663594
+trackA_bio_enet,6,0.533026113671275
+trackA_bio_enet,7,0.6566820276497696
+trackA_bio_enet,8,0.4698540706605223
+trackA_bio_enet,9,0.5160330261136714
