@@ -44,14 +44,13 @@ async function api(path, opts) {
 async function pollHealth() {
   try {
     const h = (state.health = await api("/api/health"));
-    const dev = h.gpu ? `${h.device} · ${esc(h.gpu)}` : h.device;
     let dot = "", text;
     if (h.error) { dot = "err"; text = `models failed: ${esc(h.error)}`; }
     else if (!h.models_ready) text = "loading models…";
     else if (!h.examples_ready) { dot = "ready"; text = "ready · preparing examples…"; }
     else { dot = "ready"; text = "ready"; }
     if (!h.tiles_complete) { dot = "err"; text = "challenge tiles missing"; }
-    $("#status").innerHTML = `<span class="dot ${dot}"></span>${text} · <b>${dev}</b>`;
+    $("#status").innerHTML = `<span class="dot ${dot}"></span>${text}`;
     if (!(h.models_ready && h.examples_ready) && !h.error) setTimeout(pollHealth, 1500);
   } catch (e) {
     $("#status").innerHTML = `<span class="dot err"></span>server not reachable`;
