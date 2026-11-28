@@ -296,19 +296,34 @@ def measure_tile(rgb: np.ndarray) -> dict:
 
 def patient_features(bag: np.ndarray) -> np.ndarray:
     """The 17 FEATURES of one patient from its gated tiles (rows of TILE_COLS). NaN where undefined; the caller
-    imputes the training fold's median (notebook 07 section 0.3)."""
+    imputes the training fold's median (notebook 07 section 0.3).
+
+    A tile's large_area_mean is defined only with at least one large nucleus, and its large_area_cv only with at
+    least CV_MIN_LARGE; both are masked by n_large here, so a bag may hold any finite placeholder there (bag_matrix
+    uses 0: the harness pools bags with plain means, which a NaN would break)."""
     c = {k: bag[:, i] for i, k in enumerate(TILE_COLS)}
     ratio = lambda a, b: a.sum() / b.sum() if b.sum() > 0 else np.nan  # noqa: E731  pooled
     mean = lambda a: np.nanmean(a) if np.isfinite(a).any() else np.nan  # noqa: E731
     sd = lambda a: np.nanstd(a, ddof=1) if np.isfinite(a).sum() >= 2 else np.nan  # noqa: E731
+    area_mean = np.where(c["n_large"] > 0, c["large_area_mean"], np.nan)
+    area_cv = np.where(c["n_large"] >= CV_MIN_LARGE, c["large_area_cv"], np.nan)
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.array([
             mean(c["lym_density"]), ratio(c["n_iel"], c["n_lym"]), mean(c["lymphoid"]), mean(c["mucin_frac"]),
             mean(c["lumen_frac"]), mean(c["gland_density"]), ratio(c["epi_far_um2"], c["epi_um2"]),
             mean(c["nuc_density"]), mean(c["necrosis_frac"]), ratio(c["large_area_sum"], c["n_large"]),
-            mean(c["large_area_cv"]), ratio(c["large_ecc_sum"], c["n_large"]),
+            mean(area_cv), ratio(c["large_ecc_sum"], c["n_large"]),
             ratio(c["glcm_contrast_sum"], c["glcm_n"]), ratio(c["glcm_homog_sum"], c["glcm_n"]),
-            sd(c["lym_density"]), sd(c["mucin_frac"]), sd(c["large_area_mean"])])
+            sd(c["lym_density"]), sd(c["mucin_frac"]), sd(area_mean)])
+
+
+def bag_matrix(tiles: pd.DataFrame) -> pd.DataFrame:
+    """TILE_COLS of tiles that pass quality control, ready for harness.make_bags: the two per-tile values that
+    are undefined by design (see patient_features) are set to 0, and any other missing value is an error."""
+    t = tiles[TILE_COLS].copy()
+    t[["large_area_mean", "large_area_cv"]] = t[["large_area_mean", "large_area_cv"]].fillna(0)
+    assert np.isfinite(t.to_numpy(float)).all(), "unexpected missing tile values"
+    return tiles.drop(columns=TILE_COLS).join(t)
 
 
 def patient_matrix(bags) -> np.ndarray:
