@@ -8,6 +8,8 @@ Contents
 3. Phase 2: tile gate and tissue composition
 4. Phase 4: linear probes on frozen embeddings
 5. Encoder runtimes
+6. Location prior (separate analysis, not image-only)
+7. Less white space
 
 ---
 
@@ -22,6 +24,13 @@ Institution-grouped CV, 5 seeds, 50 + 50 permutations. The sibling check (`BOUND
 | `tissue_lym_muc_deb` | Lymphocyte, mucin and debris shares from the Kather-100K classifier | 0.589 (0.50–0.69) | 0.569 | **+0.53** (+48.2) | +0.04 (+4.0) | `sibling` |
 | `probe_phikon` | Mean Phikon embedding, tuned logistic regression | **0.784** (0.72–0.86) | 0.788 | −0.21 (−7.5) | +0.21 (+3.8) | `sibling` |
 | `probe_resnet50` | Mean ImageNet ResNet50 embedding, tuned logistic regression | 0.734 (0.66–0.82) | 0.732 | −0.00 (−0.0) | +0.04 (+0.7) | none |
+
+Separate analysis, **not image-only** (section 6; `BOUNDARIES.md` B15): the same image models plus a fixed colon/rectum offset.
+
+| Experiment | What | AUROC (95% CI) | Colon only | Sibling shift (z) | Control shift (z) | Flags |
+|---|---|---|---|---|---|---|
+| `locprior_phikon` | `probe_phikon` + location prior | 0.828 (0.77–0.90) | 0.788 | −0.12 (−7.5) | +0.12 (+3.8) | `sibling` |
+| `locprior_glmm` | `wp7_glmm` (Phikon, institution random intercept) + location prior | **0.834** (0.77–0.90) | 0.800 | −0.05 (−1.3) | +0.15 (+3.3) | `sibling` (control) |
 
 What we know so far:
 - **Frozen embeddings carry real MSI signal.** Phikon reaches 0.78 and an ImageNet ResNet50 0.73, both far above the baseline (paired differences +0.22 and +0.17), in colon patients alone and inside every institution.
@@ -168,3 +177,69 @@ Measured on the NucBox (Ryzen 7 8845HS, 16 threads, fp32, batch 32) for all 17,2
 - The ResNet50 figure was measured on 64 tiles with the machine to itself. The full run shared the CPU with a probe and logged 15 tiles per second (19 min).
 - Times include PNG decoding. 16 torch threads were about 10% faster than torch's default of 8.
 - The probes themselves are cheap: one fit on all 265 patients takes 1–3 s, and a full harness evaluation about 7 min.
+
+---
+
+## 6. Location prior (separate analysis, not image-only)
+
+Script: `scripts/location_prior.py glmm|phikon`. This uses metadata, so it is a separately labelled analysis (`BOUNDARIES.md` B15, `APPROACHES.md` section 4.1). The image-only numbers above stay the main result. Whether the submission may use it is still open: ask the organisers.
+
+**Idea.** MSI is rare in rectal cancer: 2 of 74 rectal training patients (2.7%) against 46 of 191 in colon (24.1%). The site code gives the organ, so it is known for every test patient (75 colon, 20 rectal). AUROC has no threshold, so "a separate threshold for rectum" amounts to shifting every rectal score by one constant before the pooled ranking.
+
+**Method, fixed before scoring.** The image model's score (a logit) plus, for rectal patients, the log odds ratio of MSI between rectum and colon in the training patients of the current fit:
+
+`offset = logit(p_rectum) − logit(p_colon)`, with `p = (MSI + 0.5) / (patients + 1)`
+
+- Nothing is tuned. Jeffreys smoothing keeps the offset finite in folds without a rectal MSI patient. On all 265 training patients it is −2.23 (unsmoothed −2.44).
+- Separate models or thresholds per organ are not possible: 2 rectal positives cannot be fitted.
+- In the harness, each bag carries one constant column that marks the organ. The wrapper strips it before the image model sees the bag, so subsampling, the sibling check and the permutation controls see the same model. With the same image model it reproduces the logged colon scores to 1e-6.
+
+| | `locprior_phikon` | `locprior_glmm` |
+|---|---|---|
+| Image-only model, AUROC | `probe_phikon` 0.784 | `wp7_glmm` 0.791 |
+| Pooled OOF AUROC with prior (95% CI) | 0.828 (0.77–0.90) | **0.834** (0.77–0.90) |
+| Paired difference vs image-only (95% CI) | +0.044 (+0.002 to +0.077) | +0.043 (+0.005 to +0.076) |
+| Colon only / mean per fold / training | 0.788 / 0.856 / 0.934 | 0.800 / 0.856 / 0.928 |
+| Per institution: Indivumed, Greater Poland, Roswell Park, IGC, Pittsburgh, Harvard | 0.89, 0.75, 0.84, 0.91, 0.89, 0.84 | 0.88, 0.79, 0.83, 0.90, 0.86, 0.82 |
+| (b) MSS scores across institutions, ε² (image-only) | 0.59 (0.41) | 0.53 (0.24) |
+| (c) AUROC with bags cut to 20 tiles | 0.791 | 0.826 |
+| (d) Sibling check: shift in score SD, z (control) | −0.12, z −7.5 (+0.12, z +3.8) | −0.05, z −1.3 (+0.15, z +3.3) |
+| Permuted runs: global mean, 95th percentile | 0.504, 0.592 | 0.505, 0.598 |
+
+`locprior_glmm` minus `locprior_phikon`: +0.006, paired 95% CI −0.009 to +0.015, a tie.
+
+What this means:
+- **The prior adds about +0.044 AUROC to both models.** The gain is below our 0.05 tie threshold, but the paired CI excludes zero for both, and it needs no tuning.
+- **It works by ranking rectal MSS patients lower.** Their mean percentile among all scores falls from about 0.44 to 0.14. Colon-only AUROC is unchanged by construction.
+- **It should help more on the test set than in CV.** The rectal test codes (EI, CL, CI) belong to institutions whose colon codes, with MSI rates of 20–38%, are in training. Institution memory would push those rectal patients up (`BOUNDARIES.md` section 2.1). The prior pushes them down.
+- **The leakage meter reads differently here.** Per-institution AUROC and Kruskal–Wallis ε² rise because the offset falls on rectal site codes only, so institutions with rectal codes shift as a block. This is the intended organ effect, not new institution memory. The sibling check holds only colon codes out, so the offset does not touch it: the shifts in score units equal the image-only ones, and the score SD grows with the offset. The `sibling` flag on `locprior_glmm` comes from the control (z +3.3), as for `wp7_glmm`.
+- **The rectal-only ranking is not informative.** With 2 rectal positives it is noise. It also moves slightly, because the offset differs between folds.
+- **Limitation.** The training prevalence is a strong prior for 20 test patients. If a test rectal patient is MSI, the prior pushes it down as well. At 2.7% we expect about 0.5 of 20.
+
+---
+
+## 7. Less white space
+
+Script: `scripts/white_space.py gate30|weighted glmm|phikon`.
+
+**Question.** Near-white pixels (lumen, fat, empty glass; `background_frac`) carry no MSI signal: patient-level AUROC 0.52, colon only 0.46. But they differ between institutions: among MSS patients, Kruskal–Wallis ε² is 0.25 (p 5e-7), from 9% at MSKCC to 34% at Kansas. Does giving white space less weight lower Phikon's institution memory?
+
+A ViT needs the whole tile, so the white pixels cannot be cut out of the cached embeddings. Two tile-level variants, fixed before scoring:
+- **`gate30`:** stricter rule gate. Drop tiles with more than 30% near-white pixels, on top of B1 (> 50%). This keeps 86% of tiles, and every patient keeps at least 5. Above 30%, some patients drop to 2 tiles, and bag size would start to depend on the site.
+- **`weighted`:** tile-weighted mean. Each tile counts with its tissue fraction, 1 − `background_frac`.
+
+| | AUROC (95% CI) | Paired vs image model (95% CI) | Colon only | 20 tiles | (a) Inst. predictability | (b) KW ε² | Sibling shift (z) |
+|---|---|---|---|---|---|---|---|
+| `probe_phikon` (reference) | 0.784 (0.72–0.86) | – | 0.788 | 0.739 | 0.81 | 0.41 | −0.21 (−7.5) |
+| `white_gate30_phikon` | 0.784 (0.72–0.86) | +0.001 (−0.016 to +0.010) | 0.788 | 0.745 | 0.83 | 0.41 | −0.18 (−6.8) |
+| `white_weighted_phikon` | 0.780 (0.72–0.86) | −0.003 (−0.017 to +0.008) | 0.782 | 0.733 | 0.82 | 0.42 | −0.20 (−7.5) |
+| `wp7_glmm` (reference) | 0.791 (0.72–0.87) | – | 0.800 | 0.782 | 0.81 | 0.24 | −0.09 (−1.3) |
+| `white_gate30_glmm` | 0.790 (0.72–0.87) | −0.001 (−0.014 to +0.011) | 0.799 | 0.776 | 0.83 | 0.24 | −0.07 (−1.1) |
+| `white_weighted_glmm` | 0.786 (0.72–0.86) | −0.005 (−0.012 to +0.011) | 0.793 | 0.777 | 0.82 | 0.29 | −0.09 (−1.3) |
+
+All four keep the `sibling` flag; for the GLMM variants it comes from the control (z +3.1 to +3.3), as for `wp7_glmm`.
+
+What this means:
+- **No effect, in either direction.** AUROC, institution predictability, site effect and sibling shift stay where they were, to within about ±0.01 AUROC and a few hundredths of a score SD.
+- **Phikon's institution memory does not come from the amount of white space.** It must sit in the tissue pixels themselves: stain, scanner and section thickness. White space is a site fingerprint in the raw statistics, but the embeddings hardly use it.
+- **Decision:** keep the B1 gate (> 50%) and the plain mean. Pixel-level masking of white ViT patches (re-encoding with patch tokens) is not worth the re-encoding, given that the tile-level variants show nothing.
