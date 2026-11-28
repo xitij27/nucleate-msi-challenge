@@ -1,0 +1,8 @@
+# Tile images and intermediate tables stay local: large, and rebuilt by surgen.py. Embeddings (*.npz) are
+# ignored repo-wide. Tracked: cases.csv, tiles.csv, macenko_reference.json, gate_phikon.json.
+surgen/*/candidates/
+surgen/*/candidates.csv
+surgen/*/candidates_gate.csv
+surgen/*/rounds.csv
+surgen/*/short.csv
+*.log

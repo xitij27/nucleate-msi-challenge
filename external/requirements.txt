@@ -1,0 +1,8 @@
+# Fetch environment for external cohorts: external/surgen/surgen.py cases and fetch.
+# Kept apart from requirements-lock.txt so that external data never changes the main environment.
+# The models (gate, select, embed) run in the main .venv.
+#   python3.11 -m venv external/.venv && external/.venv/bin/pip install -r external/requirements.txt
+numpy==2.4.6
+pandas==3.1.1
+pillow==13.0.0
+zstandard==0.25.0
