@@ -23,3 +23,12 @@ embeddings/
 .~lock.*#
 *~
 .DS_Store
+
+# Event-restricted outputs: rebuilt locally from the organisers' data, never published
+# (README, "Getting the data"). Aggregate tables in derived/ stay tracked.
+participant_starter_kit/
+Imaging_Track_MSI_Challenge_Draft.pptx
+derived/tiles.csv
+derived/patients.csv
+derived/tile_*.csv
+docs/figures/fig[3-7]_*.png
