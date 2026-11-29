@@ -94,7 +94,7 @@ On the public CRC-VAL-HE-7K set (`embed_tiles.py kather100k --check`):
 
 ### 3.3 It does not transfer to our tiles
 
-![Tissue classes on our tiles](figures/fig7_tissue_classes.png)
+*Figure 7 shows event tiles, so it is not published. Rebuild it locally with `notebooks/03_tissue_composition.ipynb` after copying the data (README, "Getting the data").*
 
 *Figure 7. Ten random tiles per class called by the classifier on our tiles. Only the tumour and normal-mucosa calls look right.*
 
