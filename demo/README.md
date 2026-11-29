@@ -2,9 +2,6 @@
 
 A local web app for the pitch. Pick a patient from the challenge data or drop in their tiles. It scores them with `wp4_phikon_tumgate` and builds the explanation one panel at a time.
 
-- Design: `docs/superpowers/specs/2026-11-28-pitch-demo-design.md`.
-- Plan: `docs/superpowers/plans/2026-11-28-pitch-demo.md`.
-
 ## Set up the GPU PC (once)
 
 1. Build `.venv` with the CUDA torch build, as `docs/GPU.md` section 1 describes.

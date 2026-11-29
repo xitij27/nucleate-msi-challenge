@@ -1,6 +1,5 @@
 #!/usr/bin/env python
-"""Pitch demo: a local web app that scores a patient's H&E tiles for MSI and shows why
-(docs/superpowers/specs/2026-11-28-pitch-demo-design.md).
+"""Pitch demo: a local web app that scores a patient's H&E tiles for MSI and shows why.
 
 Run from the project root, on the machine with the GPU (docs/GPU.md builds its .venv; demo/README.md has the rest):
 

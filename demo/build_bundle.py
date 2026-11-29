@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Build the demo's model bundle once: cache/demo/bundle.joblib (docs/superpowers/specs/2026-11-28-pitch-demo-design.md 8).
+"""Build the demo's model bundle once: cache/demo/bundle.joblib.
 
   - the tissue probe of scripts/tissue_probe.py, fitted on all CRC-VAL-HE-7K mosaics (tissue labels only, B11);
   - wp4_phikon_tumgate's final model (C chosen on all 265 training patients, as harness.frozen_logreg);
