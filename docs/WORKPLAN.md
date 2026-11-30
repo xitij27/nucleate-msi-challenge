@@ -100,7 +100,7 @@ No package predicts the test set. That happens once, after these experiments, wi
 
 ## 3. Before anyone starts (lead, about 30 min)
 
-1. Commit and push the current state: notebooks 02–04, `scripts/embed_tiles.py`, `derived/tile_tissue.csv` (the rule gate every package uses), `results/oof/`, `docs/RESULTS.md`, `.gitattributes` and this plan. Add every teammate to the private repository.
+1. Commit and push the current state: notebooks 02–04, `scripts/embed_tiles.py`, `derived/tile_tissue.csv` (the rule gate every package uses), `results/oof/`, `docs/RESULTS.md`, `.gitattributes` and this plan. Add every teammate to the repository.
 2. Put these on the team drive, which stays inside the team (README, "Rules we follow"):
    - the organisers' `data/` folder (1.9 GB);
    - `cache/kather100k.npz`, `cache/phikon.npz` and `cache/resnet50.npz` (200 MB);
