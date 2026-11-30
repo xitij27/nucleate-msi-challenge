@@ -44,7 +44,7 @@ All packages can start at once. Each needs only the repository, the data and the
 
 ### 2.1 One repository, one ledger, the same folds
 
-- Everyone works on `main` of the private GitHub repository. Run `git pull --rebase` before you start and before every push, and push small commits often.
+- Everyone works on `main` of the team repository. Run `git pull --rebase` before you start and before every push, and push small commits often.
 - The folds are fixed by the patient order (`harness.load_patients`) and the seeds. They are identical on every machine **if the environment is built from `requirements-lock.txt`**. Do not upgrade packages. A package that needs a new dependency asks WP6, who adds it to the lock file.
 - `results/experiments.csv` merges by union (`.gitattributes`): when two teammates add rows, a pull keeps both, without a conflict. This works because the harness rewrites existing rows byte for byte (checked). Two consequences:
   - only WP6 changes the ledger's columns (`harness.evaluate`); a changed header breaks the union;
