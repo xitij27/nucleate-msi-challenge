@@ -101,7 +101,7 @@ No package predicts the test set. That happens once, after these experiments, wi
 ## 3. Before anyone starts (lead, about 30 min)
 
 1. Commit and push the current state: notebooks 02–04, `scripts/embed_tiles.py`, `derived/tile_tissue.csv` (the rule gate every package uses), `results/oof/`, `docs/RESULTS.md`, `.gitattributes` and this plan. Add every teammate to the repository.
-2. Put these on the team drive, which stays inside the team (README, "Rules we follow"):
+2. Put these on the team drive, which stays inside the team (docs/SETUP.md, "Rules we follow"):
    - the organisers' `data/` folder (1.9 GB);
    - `cache/kather100k.npz`, `cache/phikon.npz` and `cache/resnet50.npz` (200 MB);
    - `cache/external/crc_val_he_7k/` (public, CC BY 4.0), for WP4.
@@ -116,7 +116,7 @@ Costs are wall-clock times on the NucBox (Ryzen 7 8845HS, 16 threads); a 4-core 
 
 ### WP0. Setup (everyone, under an hour)
 
-1. Clone the repository, copy the data folder from the team drive into `participant_starter_kit/data/`, and build `.venv` from the lock file (README, "Setup").
+1. Clone the repository, copy the data folder from the team drive into `participant_starter_kit/data/`, and build `.venv` from the lock file (docs/SETUP.md, "Setup").
 2. Copy the cache files your package needs into `cache/`. Do not re-encode them: copied embeddings reproduce our numbers exactly, but re-encoded ones may differ in the last digits.
 3. `.venv/bin/python -I scripts/harness.py` must end with `self-check passed`.
 4. Prove that your machine reproduces the logged results. This command executes notebook 04 into a copy and leaves the repository untouched:

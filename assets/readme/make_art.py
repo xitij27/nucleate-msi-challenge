@@ -1,5 +1,6 @@
 #!/usr/bin/env python
-"""Draw the README figures: hero.svg (animated), hero-still.jpg (for reduced motion), results-{light,dark}.svg.
+"""Draw the README figures: hero.svg (animated), hero-still.jpg (for reduced motion), and pipeline, results,
+leakage and traps, each as -light.svg and -dark.svg.
 
 The hero is a real H&E field, not challenge data: CRC-Prim-HE-03 of Kather et al. 2016 (Mannheim, CC BY 4.0, doi
 10.5281/zenodo.53169). Every value in it is what this project's code returned for that field; pipeline_data.py computes
@@ -266,43 +267,172 @@ def still(tif):
     crop.resize((1600, round(1600 * ROWS / COLS)), Image.LANCZOS).save(HERE / "hero-still.jpg", quality=80, optimize=True)
 
 
+def theme(dark):
+    return ({"ink": "#f0f6fc", "muted": "#9198a1", "rule": "#3d444d", "mark": "#b392f0", "bg": "#0d1117"} if dark else
+            {"ink": INK, "muted": MUTED, "rule": RULE, "mark": "#6f42c1", "bg": "#fff"})
+
+
+def figure(w, h, body):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h:.0f}" width="{w}" height="{h:.0f}" font-family="{FONT}">'
+            f'{"".join(body)}</svg>\n')
+
+
+def text(x, y, t, size=14, fill="", w=400, anchor="start"):
+    return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{w}" fill="{fill}" text-anchor="{anchor}">{t}</text>'
+
+
+SHORT = {"harness": ["baseline_rf_q75", "probe_resnet50", "probe_phikon", "probe_uni", "wp4_phikon_tumgate"],
+         "cluster": ["trackA_bio_enet", "fm_kaikob8_1x_tumoursel_lr", "fm_midnight_1x_tumoursel0.7_lr",
+                     "fm_midnight_1x_tumoursel_combat_lr", "ens_auto_top3w", "nested_selection"]}
+
+
 def results(dark):
     """Two panels: the two pipelines use different folds, so their scores must not be ranked together. results.csv holds
-    the plotted rows, copied from each branch's own ledger (columns: branch, name)."""
-    ink, muted, rule, mark = (("#f0f6fc", "#9198a1", "#3d444d", "#b392f0") if dark else
-                              ("#1f2328", "#59636e", "#d1d9e0", "#6f42c1"))
-    rows = list(csv.DictReader(open(HERE / "results.csv")))
-    titles = {"harness": "Shared harness (main, miguel)", "cluster": "GPU comparison (luis-overnight-findings)"}
-    width, step, x0, x1 = 900, 34, 330, 800
-    sx = lambda v: x0 + (v - .35) / .6 * (x1 - x0)
-    el, y = [], 0
-    for panel, title in titles.items():
-        part = [r for r in rows if r["panel"] == panel]
-        top, bot = y + 70, y + 70 + step * len(part)
-        el.append(f'<text x="12" y="{y + 26}" font-size="17" font-weight="600" fill="{ink}">{title}</text>')
-        for v in (.4, .5, .6, .7, .8, .9):
-            el.append(f'<path d="M{sx(v):.1f} {top}V{bot}" stroke="{rule}"/>'
-                      f'<text x="{sx(v):.1f}" y="{bot + 20}" text-anchor="middle" font-size="14" fill="{muted}">{v:.1f}</text>')
-        for v, name in ((.5, "random"), (.69, "organisers' CNN")):
-            el.append(f'<path d="M{sx(v):.1f} {top - 6}V{bot}" stroke="{muted}" stroke-width="1.5" stroke-dasharray="4 4"/>'
-                      f'<text x="{sx(v):.1f}" y="{top - 12}" text-anchor="middle" font-size="14" fill="{muted}">{name}</text>')
-        for n, r in enumerate(part):
-            v, lo, hi, cy, k = float(r["auroc"]), float(r["ci_lo"]), float(r["ci_hi"]), top + step * (n + .5), r["kind"]
-            col, bold = muted if k == "ref" else mark, "600" if k in ("best", "nested") else "400"
-            el.append(f'<text x="{x0 - 22}" y="{cy + 5}" text-anchor="end" font-size="15" font-weight="{bold}" fill="{ink}">{r["label"]}</text>'
-                      f'<path d="M{sx(lo):.1f} {cy}H{sx(hi):.1f}" stroke="{col}" stroke-width="2"/>'
-                      f'<circle cx="{sx(v):.1f}" cy="{cy}" r="5.5" fill="{"none" if k in ("notimage", "nested") else col}" stroke="{col}" stroke-width="2"'
-                      f'{" style=" + chr(34) + "fill:" + ("#0d1117" if dark else "#fff") + chr(34) if k in ("notimage", "nested") else ""}/>'
-                      f'<text x="{x1 + 22}" y="{cy + 5}" font-size="15" font-weight="{bold}" fill="{ink}">{v:.3f}</text>')
-        y = bot + 34
-    el.append(f'<text x="{(x0 + x1) / 2}" y="{y + 10}" text-anchor="middle" font-size="14" fill="{muted}">Patient-level AUROC, 95% CI</text>')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {y + 22}" width="{width}" height="{y + 22}" '
-            f'font-family="{FONT}">{"".join(el)}</svg>\n')
+    all rows (docs/SUMMARY.md lists them), copied from each branch's own ledger (columns: branch, name)."""
+    c = theme(dark)
+    rows = {r["name"]: r for r in csv.DictReader(open(HERE / "results.csv"))}
+    names = {"baseline_rf_q75": "Organisers' baseline", "trackA_bio_enet": "Model 1 (StarDist)", "fm_kaikob8_1x_tumoursel_lr": "kaiko ViT-B/8",
+             "fm_midnight_1x_tumoursel0.7_lr": "Midnight", "fm_midnight_1x_tumoursel_combat_lr": "Midnight + ComBat",
+             "ens_auto_top3w": "Model 2 (ensemble)", "nested_selection": "… selection nested"}
+    step, top, pw, el = 34, 74, 450, []
+    bot = top + step * 6
+    for q, (panel, title) in enumerate((("harness", "Shared harness"), ("cluster", "GPU comparison"))):
+        o = q * pw
+        x0, x1 = o + 172, o + 382
+        sx = lambda v: x0 + (v - .4) / .55 * (x1 - x0)
+        el.append(text(o + 8, 22, title, 16, c["ink"], 600))
+        for v in (.5, .6, .7, .8, .9):
+            el.append(f'<path d="M{sx(v):.1f} {top}V{bot}" stroke="{c["rule"]}"/>' + text(sx(v), bot + 20, f"{v:.1f}", 13, c["muted"], anchor="middle"))
+        for v, t, a in ((.5, "random", "end"), (.69, "organisers' CNN", "start")):
+            el.append(f'<path d="M{sx(v):.1f} {top - 6}V{bot}" stroke="{c["muted"]}" stroke-width="1.5" stroke-dasharray="4 4"/>' + text(sx(v) + (8 if a == "end" else -8), top - 12, t, 13, c["muted"], anchor=a))
+        for n, key in enumerate(SHORT[panel]):
+            r, y = rows[key], top + step * (n + .5)
+            v, lo, hi = (float(r[k]) for k in ("auroc", "ci_lo", "ci_hi"))
+            col, w = c["muted"] if r["kind"] == "ref" else c["mark"], 600 if r["kind"] in ("best", "nested") else 400
+            fill = c["bg"] if r["kind"] == "nested" else col
+            el.append(text(x0 - 12, y + 5, names.get(key, r["label"]), 14, c["ink"], w, "end")
+                      + f'<path d="M{sx(max(lo, .4)):.1f} {y}H{sx(hi):.1f}" stroke="{col}" stroke-width="2"/>'
+                      f'<circle cx="{sx(v):.1f}" cy="{y}" r="5.5" fill="{fill}" stroke="{col}" stroke-width="2"/>'
+                      + text(x1 + 14, y + 5, f"{v:.3f}", 14, c["ink"], w))
+    el.append(text(pw, bot + 44, "Patient-level AUROC in cross-validation, 95% CI", 13, c["muted"], anchor="middle"))
+    return figure(900, bot + 54, el)
+
+
+def leakage(dark):
+    """Hospital signal of the embeddings before and after ComBat (leakage.csv)."""
+    c, rows = theme(dark), list(csv.DictReader(open(HERE / "leakage.csv")))
+    x0, x1, top, step = 190, 660, 56, 36
+    bot = top + step * len(rows)
+    sx = lambda v: x0 + v / .8 * (x1 - x0)
+    el = [text(x1 + 40, top - 14, "AUROC", 13, c["muted"])]
+    for v in (0, .2, .4, .6, .8):
+        el.append(f'<path d="M{sx(v):.1f} {top}V{bot}" stroke="{c["rule"]}"/>' + text(sx(v), bot + 20, f"{v:.1f}", 13, c["muted"], anchor="middle"))
+    for n, r in enumerate(rows):
+        y, b = top + step * (n + .5), float(r["hospital_before"])
+        el.append(text(x0 - 16, y + 5, r["label"], 14, c["ink"], anchor="end"))
+        if r["hospital_after"]:
+            a = float(r["hospital_after"])
+            el.append(f'<path d="M{sx(b) - 8:.1f} {y}H{sx(a) + 11:.1f}m5 -5l-6 5l6 5" fill="none" stroke="{c["muted"]}" stroke-width="1.5"/>'
+                      f'<circle cx="{sx(a):.1f}" cy="{y}" r="5.5" fill="{c["mark"]}" stroke="{c["mark"]}" stroke-width="2"/>')
+        el.append(f'<circle cx="{sx(b):.1f}" cy="{y}" r="5.5" fill="{c["bg"]}" stroke="{c["mark"]}" stroke-width="2"/>')
+        au = f"{float(r['auroc_before']):.3f}" + (f" → {float(r['auroc_after']):.3f}" if r["auroc_after"] else "  not corrected")
+        el.append(text(x1 + 40, y + 5, au, 14, c["ink"]))
+    el.append(text(sx(float(rows[0]["hospital_after"])) + 10, top - 14, "with ComBat", 13, c["muted"], anchor="middle"))
+    el.append(text(sx(float(rows[1]["hospital_before"])), top - 14, "without", 13, c["muted"], anchor="middle"))
+    el.append(text((x0 + x1) / 2, bot + 44, "How well the embedding predicts the hospital (balanced accuracy)", 13, c["muted"], anchor="middle"))
+    return figure(900, bot + 54, el)
+
+
+def traps(dark):
+    """Four findings of the data audit, from derived/summary.json."""
+    c, s = theme(dark), json.loads((ROOT / "derived/summary.json").read_text())
+    small = s["tiles_per_patient"]["train"]["n_below_50"]
+    colon, rectum = (s["msi_by_project_train"][k]["rate"] for k in ("COAD", "READ"))
+    seen, new = (len(s["institution_overlap"][k]) for k in ("test_institutions_seen_in_train", "test_institutions_new"))
+    fp, ch = (s["institution_fingerprint"][k] for k in ("balanced_accuracy", "chance"))
+    el = []
+
+    def panel(q, big, l1, l2):
+        o = 12 + q * 224
+        el.append(text(o, 40, big, 32, c["ink"], 700) + text(o, 140, l1, 14, c["ink"]) + text(o, 160, l2, 14, c["muted"]))
+        return o
+
+    def bars(o, pairs, top):
+        for n, (t, v, col) in enumerate(pairs):
+            y = 62 + n * 27
+            el.append(f'<rect x="{o}" y="{y}" width="{v / top * 130:.1f}" height="16" rx="3" fill="{col}"/>' + text(o + v / top * 130 + 8, y + 13, t, 13, c["muted"]))
+
+    o = panel(0, f"{small} of {small}", "bags under 50 tiles are MSS,", "so tile count leaks the label")
+    for k in range(small):
+        el.append(f'<circle cx="{o + 7 + k % 9 * 19}" cy="{70 + k // 9 * 19}" r="6" fill="{c["mark"]}"/>')
+    o = panel(1, f"{colon:.0%} vs {rectum:.0%}", "MSI in colon vs rectum,", "and the site code tells which")
+    bars(o, [("colon", colon, c["mark"]), ("rectum", rectum, c["muted"])], colon)
+    o = panel(2, f"{seen} of {seen + new}", "“unseen” test hospitals are in", "training under another code")
+    for k in range(seen + new):
+        el.append(f'<circle cx="{o + 10 + k % 4 * 32}" cy="{74 + k // 4 * 32}" r="10" fill="{c["mark"] if k < seen else c["bg"]}" stroke="{c["mark"]}" stroke-width="2"/>')
+    o = panel(3, f"{fp / ch:.1f}× chance", "Colour alone identifies the", "hospital after normalisation")
+    bars(o, [("7 colour values", fp, c["mark"]), ("chance", ch, c["muted"])], fp * 1.45)
+    return figure(900, 176, el)
+
+
+def pipeline(dark, tif):
+    """Both models, step by step, with the hero's real intermediate results."""
+    from PIL import Image
+    crop, p, d = load(tif)
+    c, (tr, tc), tg = theme(dark), TARGET, d["target"]
+    bw, bh, gap = 192, 108, 36
+    xs = [8 + q * (bw + gap) for q in range(4)]
+    el = [f'<clipPath id="r"><rect width="{bw}" height="{bh}" rx="4"/></clipPath>']
+    part = T * bh / bw                                       # the visited tile, cut to the frame's aspect
+    y0 = (T - part) * .62
+    tile = jpeg(crop.crop((tc * T, round(tr * T + y0), (tc + 1) * T, round(tr * T + y0 + part))).resize((2 * bw, 2 * bh), Image.LANCZOS), 80)
+    u, dy = bw / 224, -y0 / T * 224 * bw / 224
+    f = [(j, i) for j in range(ROWS) for i in range(COLS)]
+    fw = bh * COLS / ROWS
+    field = jpeg(crop.resize((round(2 * fw), 2 * bh), Image.LANCZOS), 78)
+
+    def step(q, y, inner, l1, l2):
+        el.append(f'<g transform="translate({xs[q]} {y})"><g clip-path="url(#r)">{inner}</g></g>'
+                  + text(xs[q], y + bh + 22, l1, 14, c["ink"], 600) + text(xs[q], y + bh + 41, l2, 13, c["muted"]))
+        if q:
+            ax, ay = xs[q] - gap + 9, y + bh / 2
+            el.append(f'<path d="M{ax} {ay}h17m-6 -6l6 6l-6 6" fill="none" stroke="{c["muted"]}" stroke-width="2"/>')
+
+    def score():
+        return (f'<rect width="{bw}" height="{bh}" rx="4" fill="none" stroke="{c["rule"]}" stroke-width="2"/>'
+                f'<path d="M30 74C80 74 100 34 {bw - 30} 34" fill="none" stroke="{c["mark"]}" stroke-width="3" stroke-linecap="round"/>')
+
+    img = f'<image href="{tile}" width="{bw}" height="{bh}"/>'
+    nuc = path([n["poly"] for n in tg["nuclei"]], 0, dy, u)
+    lym = path([n["poly"] for n in tg["nuclei"] if n["lym"]], 0, dy, u)
+    epi = path(tg["epithelium"], 0, dy, u)
+    y = 36
+    el.append(text(8, 20, "Model 1: interpretable features", 16, c["ink"], 600))
+    step(0, y, img + f'<path d="{nuc}" fill="none" stroke="#fff" stroke-width="1.2"/>', "Segment nuclei", "StarDist, every tissue tile")
+    step(1, y, img + f'<path d="{epi}" fill="none" stroke="#4cc9f0" stroke-width="1.5"/><path d="{lym}" fill="{YELLOW}"/>', "Call cell types", "lymphocytes and epithelium")
+    ft = tg["features"]
+    rows = [("lymphocyte share", f"{ft['lymph_frac_nuclei']:.2f}"), ("TILs per mm²", f"{ft['til_epi_density']:,.0f}"), ("spacing index", f"{ft['lymph_clark_evans']:.2f}"), ("epithelium", f"{ft['epi_frac']:.2f}")]
+    inner = "".join(f'<path d="M0 {24 + 27 * n}H{bw}" stroke="{c["rule"]}"/>' * (n < 3) + text(2, 17 + 27 * n, a, 14, c["ink"]) + text(bw - 2, 17 + 27 * n, b, 14, c["ink"], 600, "end") for n, (a, b) in enumerate(rows))
+    step(2, y, inner, "Measure", "116 features per patient")
+    step(3, y, score(), "Elastic net", "one MSI score per patient")
+    y = 246
+    el.append(text(8, y - 16, "Model 2: tile embeddings", 16, c["ink"], 600))
+    k, ox = bh / ROWS, (bw - fw) / 2
+    veils = "".join(f'<rect x="{ox + i * k:.1f}" y="{j * k:.1f}" width="{k + .2:.1f}" height="{k + .2:.1f}" fill="#fff" fill-opacity=".82"/>' for j, i in f if p[j][i] < .5)
+    step(0, y, f'<image href="{field}" x="{ox:.1f}" width="{fw:.1f}" height="{bh}"/>{veils}', "Gate", "keep P(tumour) ≥ 0.5")
+    cw, rh = bw / len(d["z_mean"]), bh / len(d["z"])
+    step(1, y, "".join(strip(z, 0, n * rh, cw, rh - 1.2) for n, z in enumerate(d["z"])), "Encode", "frozen Phikon, 768 per tile")
+    step(2, y, strip(d["z_mean"], 0, bh / 2 - 14, cw, 28), "Average", "one vector per patient")
+    step(3, y, score(), "Logistic regression", "one MSI score per patient")
+    return figure(900, 246 + bh + 52, el)
 
 
 if __name__ == "__main__":
-    still(sys.argv[1])
-    out = {"results-light.svg": results(False), "results-dark.svg": results(True), "hero.svg": hero(sys.argv[1])}
+    tif = sys.argv[1]
+    still(tif)
+    out = {"hero.svg": hero(tif)}
+    for name, fn in (("results", results), ("leakage", leakage), ("traps", traps), ("pipeline", lambda dk: pipeline(dk, tif))):
+        out |= {f"{name}-light.svg": fn(False), f"{name}-dark.svg": fn(True)}
     for name, svg in out.items():
         (HERE / name).write_text(svg)
         print(f"{name}: {len(svg) / 1024:.0f} KB")

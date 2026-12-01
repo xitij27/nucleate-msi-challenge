@@ -1,0 +1,5 @@
+label,before,after,auroc_before,auroc_after,hospital_before,hospital_after
+Midnight,fm_midnight_1x_tumoursel_lr,fm_midnight_1x_tumoursel_combat_lr,0.8547,0.8351,0.6307,0.02955
+kaiko ViT-B/8,fm_kaikob8_1x_tumoursel_lr,fm_kaikob8_1x_tumoursel_combat_lr,0.8359,0.8303,0.7028,0.01793
+Phikon 2×,fm_phikon_2x_tumoursel_lr,fm_phikon_2x_tumoursel_combat_lr,0.8189,0.8142,0.7653,0.02069
+Final ensemble,ens_auto_top3w,,0.8658,,0.7653,

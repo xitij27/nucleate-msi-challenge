@@ -1,5 +1,5 @@
 # Event data: the organisers' tiles and metadata must not be redistributed outside the event.
-# Each teammate copies the starter-kit data folder here locally (see README, "Getting the data").
+# Each teammate copies the starter-kit data folder here locally (see docs/SETUP.md, "Getting the data").
 participant_starter_kit/data/
 
 # Local Python environment (rebuild it from requirements-lock.txt)
@@ -25,7 +25,7 @@ embeddings/
 .DS_Store
 
 # Event-restricted outputs: rebuilt locally from the organisers' data, never published
-# (README, "Getting the data"). Aggregate tables in derived/ stay tracked.
+# (docs/SETUP.md, "Getting the data"). Aggregate tables in derived/ stay tracked.
 participant_starter_kit/
 Imaging_Track_MSI_Challenge_Draft.pptx
 derived/tiles.csv

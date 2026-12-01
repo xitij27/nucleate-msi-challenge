@@ -262,15 +262,15 @@ Consequences:
 
 ## 7. What the images look like
 
-*Figure 3 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (README, "Getting the data").*
+*Figure 3 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (docs/SETUP.md, "Getting the data").*
 
 *Figure 3. Eight random tiles from each of four MSIMUT and four MSS training patients. Single tiles are rarely diagnostic; the differences are in the distribution over a patient's bag.*
 
-*Figure 4 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (README, "Getting the data").*
+*Figure 4 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (docs/SETUP.md, "Getting the data").*
 
 *Figure 4. All 50 tiles of one MSIMUT patient. The automatic tumour detection was imperfect: tumour epithelium appears next to stroma, smooth muscle, inflammation, necrotic debris, fat and lumen.*
 
-*Figure 5 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (README, "Getting the data").*
+*Figure 5 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (docs/SETUP.md, "Getting the data").*
 
 *Figure 5. Random tiles from six training and four test sites. The colour is broadly harmonised, but brightness, pinkness, sharpness and tissue mix still differ.*
 
@@ -317,7 +317,7 @@ The test sites EI (rectal, Greater Poland) and F4 are low-hematoxylin like G4 an
 
 ### 7.3 Low-information and broken tiles (candidates for gating)
 
-*Figure 6 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (README, "Getting the data").*
+*Figure 6 shows event tiles, so it is not published. Rebuild it locally with `scripts/data_overview.py` after copying the data (docs/SETUP.md, "Getting the data").*
 
 *Figure 6. Tiles that carry little tumour information, picked automatically from `derived/tiles.csv`.*
 

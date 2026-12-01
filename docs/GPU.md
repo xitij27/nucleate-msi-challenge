@@ -19,7 +19,7 @@ inside WSL.
 1. In WSL, `nvidia-smi` must list the RTX 4060, and the "CUDA Version" at its top right must be **13.2 or higher**,
    because the torch build below is cu132. If it is lower, update the Windows driver.
 2. Get the code: `git clone` the repository, or `git pull --rebase` in an existing copy.
-3. Build `.venv` exactly as in `README.md`, but with the CUDA build of the same torch and torchvision versions:
+3. Build `.venv` exactly as in `docs/SETUP.md`, but with the CUDA build of the same torch and torchvision versions:
 
    ```bash
    uv venv -p 3.11 .venv
@@ -32,7 +32,7 @@ inside WSL.
 
    Every other package has the NucBox's version. Do not commit any change to `requirements-lock.txt`.
 4. Copy the data, which is not in git. Copy it directly from the NucBox (`rsync` or a USB disk), not through a cloud
-   service, because event rules keep the tiles inside the team (`README.md`):
+   service, because event rules keep the tiles inside the team (`docs/SETUP.md`):
    - `participant_starter_kit/data/`: the organisers' tiles;
    - `cache/phikon.npz`: needed only for the check in section 2.
 5. For gated models, log in with `hf auth login`, after requesting access on each model's page (section 3.2).
