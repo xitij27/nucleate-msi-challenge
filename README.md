@@ -7,6 +7,8 @@
 
 # MSI from routine H&E
 
+**Team:** Kshitij Parashar · Luis Heinzlmeier · Miguel Mioskowski · Salim · Lea Badura · Venu Gudipati
+
 Predicting microsatellite instability in colorectal cancer from at most 50 H&E tiles per patient. Imaging Track, Nucleate × LAB³ Bio-Hackathon Mainz 2026.
 
 ## How it works
