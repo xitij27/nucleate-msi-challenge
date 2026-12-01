@@ -1,9 +1,9 @@
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/readme/hero-still.jpg">
-  <img src="assets/readme/hero.svg" width="100%" alt="An H&E field with normal colon mucosa above and carcinoma below. The tumour gate fades out 20 of 36 tiles, then the view zooms into one of the 16 it keeps.">
+  <img src="assets/readme/hero.svg" width="100%" alt="The pipeline on one H&E field. The tumour gate scores 36 tiles and keeps 20. Model 1: on one tile StarDist outlines 132 nuclei, 51 are called lymphocytes, the epithelium is outlined, and features go to an elastic net. Model 2: the kept tiles become Phikon embeddings, their mean goes to a logistic regression, and the score is 0.34.">
 </picture>
 
-<sub>This project's tumour gate run on a public slide. Tissue: CRC-Prim-HE-06 from <a href="https://doi.org/10.5281/zenodo.53169">Kather et al. 2016</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cropped, with tiles faded by the gate. It is not challenge data.</sub>
+<sub>Real output of this project's code on a public slide, computed by <a href="assets/readme/pipeline_data.py"><code>pipeline_data.py</code></a>. The field was chosen for its mix of tumour and stroma, and the close-up for its many detected nuclei (132; the 20 kept tiles average 92). StarDist misses many of the dense tumour nuclei. The field's MSI status is unknown. Tissue: CRC-Prim-HE-03 from <a href="https://doi.org/10.5281/zenodo.53169">Kather et al. 2016</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cropped and annotated. It is not challenge data.</sub>
 
 # MSI from routine H&E: Imaging Track, Nucleate × LAB³ Bio-Hackathon Mainz 2026
 
@@ -14,11 +14,21 @@ The challenge is to predict, **for each patient**, the probability that a colore
 
 ## How it works
 
+Two separate models read the same tiles. Each has its own submission file.
+
+**Model 1: interpretable features** (branch `luis-stardist-lymphocytes`)
+
+1. **Segment.** StarDist finds the nuclei on every tile that is mostly tissue. It does not use the tumour gate.
+2. **Classify.** Small, round, dark nuclei count as lymphocytes. Thresholds on the stain outline the epithelium.
+3. **Score.** 116 features per patient, such as lymphocyte density in the epithelium, go to an elastic-net logistic regression.
+
+**Model 2: tile embeddings** (shown as `wp4_phikon_tumgate`, on `main`)
+
 1. **Gate.** A linear probe on Phikon embeddings keeps the tiles with P(tumour) ≥ 0.5. It is trained on the tissue-type labels of CRC-VAL-HE-7K, which carry no MSI information.
 2. **Encode.** A frozen [Phikon](https://huggingface.co/owkin/phikon) ViT-B/16 turns each kept tile into 768 numbers.
-3. **Score.** The patient's mean embedding goes to an L2 logistic regression, which gives one MSI probability.
+3. **Score.** The patient's mean embedding goes to an L2 logistic regression, which gives one MSI score.
 
-This is `wp4_phikon_tumgate`. No encoder is fine-tuned, so it runs on a CPU.
+The submission file for Model 2 comes from an ensemble of three encoders (Midnight, kaiko ViT-B/8 and Phikon), on the branch `luis-overnight-findings`. No encoder is fine-tuned.
 
 ## Results
 
