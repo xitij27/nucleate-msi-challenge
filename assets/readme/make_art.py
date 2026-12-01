@@ -1,301 +1,206 @@
 #!/usr/bin/env python
-"""Draw the README artwork: assets/readme/{hero,pipeline,results}.svg.
+"""Draw the README figures: hero.svg (animated), hero-still.jpg (for reduced motion), results-{light,dark}.svg.
 
-Everything here is procedural. The "tissue" is drawn from random ellipses in H&E colours, not from any
-patient image: the event rules forbid publishing the challenge tiles (README, "Rules we follow").
-The AUROCs in results.svg are copied from results/experiments.csv (institution-grouped CV, 5 seeds).
+The hero is a real H&E field, not challenge data: CRC-Prim-HE-06 of Kather et al. 2016 (Mannheim, 0.495 um/px,
+CC BY 4.0, doi 10.5281/zenodo.53169). The faded tiles are the real output of this project's tumour gate on it.
+gate.json holds that output, so drawing needs only Pillow and the image:
 
-Run from the project root (standard library only):
-  python3 assets/readme/make_art.py
+  python assets/readme/make_art.py CRC-Prim-HE-06_APPLICATION.tif          # draws the figures
+  .venv/bin/python assets/readme/make_art.py --gate CRC-Prim-HE-06_...tif  # recomputes gate.json first; needs the
+                                                                           # demo bundle (demo/build_bundle.py)
 """
-import math
-import os
-import random
+import base64
+import csv
+import io
+import json
+import sys
+from pathlib import Path
 
-OUT = os.path.dirname(os.path.abspath(__file__))
-FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
 
-# H&E palette: eosin (pinks) for stroma and cytoplasm, hematoxylin (purples) for nuclei.
-EOSIN_BG = ("#f6d3e3", "#eeb4cf")
-FIBRE = "#dc8fb6"
-EPITHELIUM = "#d48ab8"
-LUMEN = "#fdf2f7"
-NUCLEUS = ("#4a2b7d", "#5b3790", "#3f2470", "#6a46a0")
-LYMPHO = ("#2b1655", "#331b63", "#24124a")
-RBC = "#e4566f"
-INK = "#140f1f"
-
-REDUCED = "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }"
+UM = 0.495            # um per pixel of the field
+T = 517               # px: 256 um, the project's tile edge (docs/DATA.md 3.2)
+OFF = (5000 - 9 * T) // 2
+ROW0, ROWS, COLS = 3, 4, 9   # the part of the 9 x 9 grid that is shown
+TARGET = (2, 3)       # row, column of the kept tile the camera visits
+LOOP = 15             # seconds
 
 
-def f(x):
-    return f"{x:.1f}".rstrip("0").rstrip(".")
+def run_gate(tif):
+    """P(tumour) of the 9 x 9 grid: Macenko-normalised 224 px tiles, frozen Phikon, the tissue probe."""
+    sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "external/surgen")]
+    import embed_tiles
+    import joblib
+    import numpy as np
+    import surgen
+    import torch
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = None
+    probe = joblib.load(ROOT / "cache/demo/bundle.joblib")["tissue_probe"]
+    fn, norm, _ = embed_tiles.phikon()
+    mean, std = (torch.tensor(v, dtype=torch.float32).view(1, 3, 1, 1) for v in norm)
+    im, ref = np.asarray(Image.open(tif).convert("RGB")), surgen.macenko_reference()
+    src, X = surgen.macenko_fit(im[::8, ::8]), []
+    for j in range(9):
+        for i in range(9):
+            t = im[OFF + j * T:OFF + (j + 1) * T, OFF + i * T:OFF + (i + 1) * T]
+            t = np.asarray(Image.fromarray(t).resize((224, 224), Image.LANCZOS))
+            X.append(surgen.macenko_apply(t, src, ref))
+    x = (torch.from_numpy(np.stack(X)).permute(0, 3, 1, 2).float() / 255 - mean) / std
+    with torch.inference_mode():
+        P = probe.predict_proba(np.concatenate([fn(x[i:i + 27]).numpy() for i in range(0, 81, 27)]))
+    C = list(probe.classes_)
+    out = {"field": Path(tif).name, "p_tumour": P[:, C.index("TUM")].round(4).tolist(),
+           "tissue": [C[a] for a in P.argmax(1)]}
+    (HERE / "gate.json").write_text(json.dumps(out) + "\n")
 
 
-def tissue(rng, w, h, n_glands, n_lymph_clusters):
-    """SVG elements for a synthetic H&E field, plus the lymphocyte centres (used to score tiles)."""
-    el, lymph = [], []
-    # Stroma: wavy eosin fibres.
-    for _ in range(int(w * h / 2600)):
-        x, y = rng.uniform(-40, w), rng.uniform(-20, h + 20)
-        a = rng.uniform(-0.5, 0.5)
-        L = rng.uniform(60, 180)
-        x2, y2 = x + L * math.cos(a), y + L * math.sin(a)
-        cx, cy = (x + x2) / 2 + rng.uniform(-25, 25), (y + y2) / 2 + rng.uniform(-25, 25)
-        el.append(f'<path d="M{f(x)} {f(y)} Q{f(cx)} {f(cy)} {f(x2)} {f(y2)}" stroke="{FIBRE}" '
-                  f'stroke-width="{f(rng.uniform(1, 3.2))}" opacity="{f(rng.uniform(.25, .6))}" fill="none"/>')
-    # Stromal spindle nuclei.
-    for _ in range(int(w * h / 3200)):
-        x, y = rng.uniform(0, w), rng.uniform(0, h)
-        el.append(f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{f(rng.uniform(4, 7))}" ry="{f(rng.uniform(1.2, 2))}" '
-                  f'transform="rotate({f(rng.uniform(-30, 30))} {f(x)} {f(y)})" fill="{rng.choice(NUCLEUS)}" opacity=".75"/>')
-    # Glands: an epithelial ring of radially oriented nuclei around a pale lumen.
-    placed = []
-    tries = 0
-    while len(placed) < n_glands and tries < 500:
-        tries += 1
-        r = rng.uniform(38, 70)
-        x, y = rng.uniform(r, w - r), rng.uniform(r, h - r)
-        if any(math.hypot(x - px, y - py) < r + pr + 18 for px, py, pr in placed):
-            continue
-        placed.append((x, y, r))
-        sx, sy = rng.uniform(.8, 1.25), rng.uniform(.75, 1.15)
-        rot = rng.uniform(0, 180)
-        g = [f'<g transform="translate({f(x)} {f(y)}) rotate({f(rot)}) scale({f(sx)} {f(sy)})">',
-             f'<circle r="{f(r)}" fill="{EPITHELIUM}" opacity=".9"/>',
-             f'<circle r="{f(r * .52)}" fill="{LUMEN}"/>']
-        n = int(2 * math.pi * r * .72 / 7)
-        for k in range(n):
-            t = 2 * math.pi * k / n + rng.uniform(-.05, .05)
-            rr = r * rng.uniform(.62, .8)
-            nx, ny = rr * math.cos(t), rr * math.sin(t)
-            g.append(f'<ellipse cx="{f(nx)}" cy="{f(ny)}" rx="{f(rng.uniform(5, 7.5))}" ry="{f(rng.uniform(2.3, 3.2))}" '
-                     f'transform="rotate({f(math.degrees(t))} {f(nx)} {f(ny)})" fill="{rng.choice(NUCLEUS)}"/>')
-        g.append("</g>")
-        el.extend(g)
-    # Lymphocytes: small dense round nuclei, in clusters (tumour-infiltrating lymphocytes).
-    for _ in range(n_lymph_clusters):
-        cx, cy = rng.uniform(0, w), rng.uniform(0, h)
-        spread = rng.uniform(18, 55)
-        for _ in range(rng.randint(15, 60)):
-            x, y = rng.gauss(cx, spread), rng.gauss(cy, spread * .8)
-            if not (0 <= x <= w and 0 <= y <= h):
-                continue
-            lymph.append((x, y))
-            el.append(f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(rng.uniform(2.4, 3.6))}" fill="{rng.choice(LYMPHO)}"/>')
-    for _ in range(int(w * h / 9000)):
-        x, y = rng.uniform(0, w), rng.uniform(0, h)
-        lymph.append((x, y))
-        el.append(f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(rng.uniform(2.4, 3.4))}" fill="{rng.choice(LYMPHO)}"/>')
-    # A few red blood cells.
-    for _ in range(int(w * h / 14000)):
-        x, y = rng.uniform(0, w), rng.uniform(0, h)
-        el.append(f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(rng.uniform(2.8, 3.6))}" fill="{RBC}" opacity=".8"/>')
-    return el, lymph
+def jpeg(im, quality):
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=quality, optimize=True, progressive=True)
+    return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
 
 
-def hero():
-    rng = random.Random(7)
-    W, H = 1280, 440
-    tw, th = 1500, 520  # drawn larger than the frame and offset, so no edge of the field shows
-    el, lymph = tissue(rng, tw, th, n_glands=26, n_lymph_clusters=14)
+def label(cls, text, width, h):
+    return (f'<g class="{cls}"><rect x="20" y="{h - 60}" width="{width}" height="40" rx="3" fill="#fff"/>'
+            f'<text x="34" y="{h - 33}" font-size="20" fill="#1f2328">{text}</text></g>')
 
-    # Tile grid; each tile's "attention" is its lymphocyte density, a stand-in for what the model looks at.
-    T = 64
-    x0, y0 = 32, 28
-    cols, rows = (W - 2 * x0) // T, (H - 2 * y0) // T
-    dens = []
-    for j in range(rows):
-        for i in range(cols):
-            x, y = x0 + i * T, y0 + j * T
-            dens.append(sum(1 for lx, ly in lymph if x + 110 <= lx < x + T + 110 and y + 40 <= ly < y + T + 40))
-    top = sorted(dens)[int(len(dens) * .85)] or 1
-    LOOP, SCAN = 9.0, 0.55  # seconds per loop; fraction of it the beam takes to cross
-    tiles = []
-    k = 0
-    for j in range(rows):
-        for i in range(cols):
-            x, y = x0 + i * T, y0 + j * T
-            a = min(1.0, dens[k] / top)
-            k += 1
-            delay = (x + T / 2) / W * SCAN * LOOP
-            hot = a > .55
-            fill = "#ffcf5a" if hot else "#ffffff"
-            fo = .08 + .26 * a if hot else .04
-            stroke = "#ffd56b" if hot else "#ffffff"
-            so = .95 if hot else .35
-            tiles.append(f'<g class="tile" style="animation-delay:{delay:.2f}s">'
-                         f'<rect x="{x + 2}" y="{y + 2}" width="{T - 4}" height="{T - 4}" rx="5" fill="{fill}" '
-                         f'fill-opacity="{f(fo)}" stroke="{stroke}" stroke-opacity="{f(so)}" stroke-width="{2 if hot else 1}"/></g>')
 
+def scalebar(cls, um, px, w, h):
+    x1, x0 = w - 34, w - 34 - px
+    return (f'<g class="{cls}"><rect x="{x0 - 14:.1f}" y="{h - 66}" width="{px + 28:.1f}" height="46" rx="3" fill="#fff"/>'
+            f'<text x="{(x0 + x1) / 2:.1f}" y="{h - 44}" font-size="17" text-anchor="middle" fill="#1f2328">{um} µm</text>'
+            f'<path d="M{x0:.1f} {h - 33}H{x1}" stroke="#1f2328" stroke-width="3"/></g>')
+
+
+def hero(tif):
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = None
+    g = json.loads((HERE / "gate.json").read_text())
+    field = Image.open(tif).convert("RGB")
+    sw, sh = COLS * T, ROWS * T
+    crop = field.crop((OFF, OFF + ROW0 * T, OFF + sw, OFF + (ROW0 + ROWS) * T))
+    W = 1200
+    s = W / sw
+    H = round(sh * s)
+    ts = T * s
+
+    # Camera: a window 1.35 tiles high around the target, in the frame's aspect.
+    tr, tc = TARGET
+    k = ROWS / 1.35
+    x0 = min(max((tc + .5) * ts - W / k / 2, 0), W - W / k)
+    y0 = min(max((tr + .5) * ts - H / k / 2, 0), H - H / k)
+    zoom = f"translate({-k * x0:.2f}px,{-k * y0:.2f}px) scale({k:.4f})"
+    box = [round(v / s) for v in (x0, y0, x0 + W / k, y0 + H / k)]
+    base, close = jpeg(crop.resize((1600, round(1600 * sh / sw)), Image.LANCZOS), 76), jpeg(crop.crop(box), 80)
+
+    p = [[g["p_tumour"][(ROW0 + j) * 9 + i] for i in range(COLS)] for j in range(ROWS)]
+    kept = sum(v >= .5 for row in p for v in row)
+    veils, css = [], []
+    waves = COLS + ROWS - 1
+    for j in range(ROWS):
+        for i in range(COLS):
+            if p[j][i] < .5:
+                veils.append(f'<rect class="v w{i + j}" x="{i * ts:.2f}" y="{j * ts:.2f}" width="{ts + .3:.2f}" height="{ts + .3:.2f}"/>')
+    for n in range(waves):
+        a = 14 + n * 1.3
+        css.append(f"@keyframes w{n}{{0%,{a:.1f}%{{opacity:0}}{a + 4:.1f}%,91%{{opacity:1}}97%,100%{{opacity:0}}}}"
+                   f".w{n}{{animation:w{n} {LOOP}s ease-out infinite}}")
+    grid = "".join(f"M{i * ts:.2f} 0V{H}" for i in range(1, COLS)) + "".join(f"M0 {j * ts:.2f}H{W}" for j in range(1, ROWS))
+    move = "cubic-bezier(.645,.045,.355,1)"
     style = f"""
-.beam {{ animation: beam {LOOP}s linear infinite; }}
-@keyframes beam {{ 0% {{ transform: translateX(-80px); opacity: 0; }} 3% {{ opacity: 1; }}
-  {SCAN * 100:.0f}% {{ transform: translateX({W + 20}px); opacity: 1; }} {SCAN * 100 + 1:.0f}%, 100% {{ transform: translateX({W + 20}px); opacity: 0; }} }}
-.tile {{ opacity: 1; animation: tile {LOOP}s cubic-bezier(.23,1,.32,1) infinite both; }}
-@keyframes tile {{ 0% {{ opacity: 0; transform: scale(.92); }} 4% {{ opacity: 1; transform: scale(1); }}
-  52% {{ opacity: 1; }} 62%, 100% {{ opacity: 0; }} }}
-.tile {{ transform-box: fill-box; transform-origin: center; }}
-.card {{ animation: card 1.1s cubic-bezier(.23,1,.32,1) both; }}
-@keyframes card {{ from {{ opacity: 0; transform: translateY(10px); }} to {{ opacity: 1; transform: none; }} }}
-{REDUCED}
+.v{{fill:#fff;fill-opacity:.8}}
+.grid{{opacity:.55;animation:grid {LOOP}s ease-out infinite}}
+.cam{{transform-origin:0 0;animation:cam {LOOP}s infinite}}
+.close,.sq,.a,.c,.s2{{opacity:0}}
+.close{{animation:close {LOOP}s linear infinite}}
+.sq{{animation:sq {LOOP}s ease-out infinite}}
+.a{{animation:a {LOOP}s ease-out infinite}} .b{{animation:b {LOOP}s ease-out infinite}} .c{{animation:c {LOOP}s ease-out infinite}}
+.s1{{animation:s1 {LOOP}s ease-out infinite}} .s2{{animation:c {LOOP}s ease-out infinite}}
+@keyframes grid{{0%,8%{{opacity:0}}13%,91%{{opacity:.55}}97%,100%{{opacity:0}}}}
+@keyframes cam{{0%,49%{{transform:translate(0,0) scale(1);animation-timing-function:{move}}}62%,80%{{transform:{zoom};animation-timing-function:{move}}}91%,100%{{transform:translate(0,0) scale(1)}}}}
+@keyframes close{{0%,51%{{opacity:0}}55%,87%{{opacity:1}}90%,100%{{opacity:0}}}}
+@keyframes sq{{0%,57%{{opacity:0}}62%,80%{{opacity:1}}83%,100%{{opacity:0}}}}
+@keyframes a{{0%,8%{{opacity:0}}12%,30%{{opacity:1}}32%,100%{{opacity:0}}}}
+@keyframes b{{0%,33%{{opacity:0}}36%,48%{{opacity:1}}50%,100%{{opacity:0}}}}
+@keyframes c{{0%,61%{{opacity:0}}64%,79%{{opacity:1}}81%,100%{{opacity:0}}}}
+@keyframes s1{{0%,48%{{opacity:1}}50%,91%{{opacity:0}}94%,100%{{opacity:1}}}}
+{"".join(css)}
 """
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"
-  aria-label="Synthetic H&amp;E tissue scanned tile by tile; tiles rich in lymphocytes light up">
-<title>MSI from routine H&amp;E: synthetic tissue scanned tile by tile</title>
-<defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{EOSIN_BG[0]}"/><stop offset="1" stop-color="{EOSIN_BG[1]}"/></linearGradient>
-<linearGradient id="beamg" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient>
-<linearGradient id="shade" x1="0" x2="0" y1="0" y2="1"><stop offset=".38" stop-color="{INK}" stop-opacity="0"/><stop offset=".72" stop-color="{INK}" stop-opacity=".72"/><stop offset="1" stop-color="{INK}" stop-opacity=".96"/></linearGradient>
-<clipPath id="frame"><rect width="{W}" height="{H}" rx="18"/></clipPath>
-</defs>
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="{FONT}" role="img" aria-label="An H&amp;E field of colorectal cancer. The tumour gate fades out {ROWS * COLS - kept} of {ROWS * COLS} tiles, then the view zooms into one of the {kept} it keeps.">
 <style>{style}</style>
-<g clip-path="url(#frame)">
-<rect width="{W}" height="{H}" fill="url(#bg)"/>
-<g transform="translate(-110 -40)">{''.join(el)}</g>
-<g>{''.join(tiles)}</g>
-<g class="beam"><rect x="-70" y="0" width="70" height="{H}" fill="url(#beamg)"/><rect x="-2" y="0" width="2.5" height="{H}" fill="#fff"/></g>
-<rect width="{W}" height="{H}" fill="url(#shade)"/>
-<g class="card" font-family="{FONT}" fill="#fff">
-<text x="40" y="{H - 88}" font-size="46" font-weight="800" letter-spacing="-1">MSI from routine H&amp;E</text>
-<text x="42" y="{H - 52}" font-size="19" opacity=".9">Predicting microsatellite instability in colorectal cancer from 50 tissue tiles per patient</text>
-<text x="42" y="{H - 24}" font-size="13" font-family="{MONO}" opacity=".7">NUCLEATE × LAB³ BIO-HACKATHON MAINZ 2026 · IMAGING TRACK · SYNTHETIC TISSUE, NOT PATIENT DATA</text>
+<clipPath id="f"><rect width="{W}" height="{H}"/></clipPath>
+<g clip-path="url(#f)">
+<g class="cam">
+<image href="{base}" width="{W}" height="{H}" preserveAspectRatio="none"/>
+<image class="close" href="{close}" x="{x0:.2f}" y="{y0:.2f}" width="{W / k:.2f}" height="{H / k:.2f}" preserveAspectRatio="none"/>
+{"".join(veils)}
+<path class="grid" d="{grid}" stroke="#fff" stroke-width=".8" vector-effect="non-scaling-stroke" fill="none"/>
+<rect class="sq" x="{tc * ts:.2f}" y="{tr * ts:.2f}" width="{ts:.2f}" height="{ts:.2f}" fill="none" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/>
 </g>
+{label("a", f"{ROWS * COLS} tiles of 256 µm", 218, H)}
+{label("b", f"Tumour gate keeps {kept} of {ROWS * COLS}", 288, H)}
+{label("c", f"P(tumour) = {p[tr][tc]:.2f}", 190, H)}
+{scalebar("s1", 250, 250 / UM * s, W, H)}
+{scalebar("s2", 50, 50 / UM * s * k, W, H)}
 </g>
 </svg>
 """
 
 
-def mini_tile(rng, x, y, s, dim=False):
-    """A tiny synthetic tile for the pipeline diagram."""
-    el, _ = tissue(rng, 120, 120, n_glands=1, n_lymph_clusters=1)
-    op = ".28" if dim else "1"
-    return (f'<g transform="translate({f(x)} {f(y)}) scale({f(s / 120)})" opacity="{op}"><clipPath id="c{x:.0f}{y:.0f}">'
-            f'<rect width="120" height="120" rx="10"/></clipPath><g clip-path="url(#c{x:.0f}{y:.0f})">'
-            f'<rect width="120" height="120" fill="{EOSIN_BG[1]}"/>{"".join(el)}</g></g>')
+def still(tif):
+    """The gated field without animation. Browsers ignore prefers-reduced-motion inside an SVG shown as an image, so
+    the README picks this file with <picture> instead."""
+    from PIL import Image, ImageDraw
+    Image.MAX_IMAGE_PIXELS = None
+    p = json.loads((HERE / "gate.json").read_text())["p_tumour"]
+    crop = Image.open(tif).convert("RGB").crop((OFF, OFF + ROW0 * T, OFF + COLS * T, OFF + (ROW0 + ROWS) * T))
+    d = ImageDraw.Draw(crop, "RGBA")
+    for j in range(ROWS):
+        for i in range(COLS):
+            if p[(ROW0 + j) * 9 + i] < .5:
+                d.rectangle([i * T, j * T, (i + 1) * T - 1, (j + 1) * T - 1], fill=(255, 255, 255, 204))
+    crop.resize((1600, round(1600 * ROWS / COLS)), Image.LANCZOS).save(HERE / "hero-still.jpg", quality=80, optimize=True)
 
 
-def pipeline():
-    rng = random.Random(11)
-    W, H = 1280, 300
-    st = [("50 tiles", "per patient", 40), ("Tumour gate", "Phikon tissue probe", 290),
-          ("Phikon ViT-B/16", "frozen, 768-d per tile", 540), ("Mean + probe", "logistic regression", 790),
-          ("P(MSI)", "one score per patient", 1040)]
-    bw, by, bh = 200, 70, 150
-    parts = []
-    # Stage 1 and 2: tile grids; the gate dims non-tumour tiles.
-    dimset = {1, 6, 8, 13}
-    for n, (x, dimmed) in enumerate([(st[0][2], False), (st[1][2], True)]):
-        for k in range(16):
-            i, j = k % 4, k // 4
-            parts.append(mini_tile(random.Random(100 + k), x + 26 + i * 38, by + 9 + j * 33.5, 30,
-                                   dim=dimmed and k in dimset))
-    # Stage 3: embedding bars.
-    vr = random.Random(5)
-    for k in range(18):
-        h = vr.uniform(12, 78)
-        parts.append(f'<rect class="bar" style="animation-delay:{k * .07:.2f}s" x="{st[2][2] + 26 + k * 8.4:.1f}" '
-                     f'y="{by + 110 - h:.1f}" width="5.6" height="{h:.1f}" rx="2" fill="{NUCLEUS[k % 4]}"/>')
-    # Stage 4: mean vector into a sigmoid.
-    x4 = st[3][2]
-    pts = " ".join(f"{x4 + 30 + t * 140:.1f},{by + 112 - 82 / (1 + math.exp(-(t - .5) * 12)):.1f}" for t in [i / 40 for i in range(41)])
-    parts.append(f'<polyline points="{pts}" fill="none" stroke="#c2185b" stroke-width="4" stroke-linecap="round"/>')
-    parts.append(f'<circle class="dot" cx="{x4 + 128}" cy="{by + 112 - 82 / (1 + math.exp(-(0.7 - .5) * 12)):.1f}" r="7" fill="#ffcf5a" stroke="{INK}" stroke-width="2"/>')
-    # Stage 5: gauge.
-    x5 = st[4][2]
-    cx, cy, r = x5 + 100, by + 112, 62
-    parts.append(f'<path d="M{cx - r} {cy} A{r} {r} 0 0 1 {cx + r} {cy}" stroke="#3a2d55" stroke-width="14" fill="none" stroke-linecap="round"/>')
-    arc = math.pi * r
-    parts.append(f'<path class="gauge" d="M{cx - r} {cy} A{r} {r} 0 0 1 {cx + r} {cy}" stroke="url(#gg)" stroke-width="14" fill="none" '
-                 f'stroke-linecap="round" stroke-dasharray="{arc:.1f}" stroke-dashoffset="{arc * .18:.1f}"/>')
-    parts.append(f'<text x="{cx}" y="{cy - 8}" text-anchor="middle" font-size="26" font-weight="800" fill="#fff" font-family="{FONT}">MSI?</text>')
-    boxes, arrows = [], []
-    for n, (t1, t2, x) in enumerate(st):
-        boxes.append(f'<g class="stage" style="animation-delay:{n * .9:.1f}s"><rect x="{x}" y="{by}" width="{bw}" height="{bh}" rx="16" fill="#1f1832" stroke="#4b3b70"/></g>')
-        boxes.append(f'<text x="{x + bw / 2}" y="{by + bh + 30}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="{FONT}">{t1}</text>')
-        boxes.append(f'<text x="{x + bw / 2}" y="{by + bh + 51}" text-anchor="middle" font-size="13" fill="#b9a9d6" font-family="{FONT}">{t2}</text>')
-        if n < 4:
-            ax = x + bw + 6
-            arrows.append(f'<path d="M{ax} {by + bh / 2} h38" stroke="#4b3b70" stroke-width="2" stroke-dasharray="3 5"/>'
-                          f'<path d="M{ax + 38} {by + bh / 2 - 5} l7 5 l-7 5" fill="none" stroke="#8d78bd" stroke-width="2"/>')
-            for d in range(3):
-                arrows.append(f'<circle class="flow" style="animation-delay:{n * .9 + d * .3:.1f}s" cx="{ax}" cy="{by + bh / 2}" r="3.5" fill="#ffcf5a"/>')
-    style = f"""
-.stage rect {{ animation: glow 4.5s ease-in-out infinite; }}
-@keyframes glow {{ 0%, 30%, 100% {{ stroke: #4b3b70; }} 10% {{ stroke: #ffcf5a; }} }}
-.flow {{ opacity: 0; animation: flow 4.5s linear infinite; }}
-@keyframes flow {{ 0% {{ transform: translateX(0); opacity: 0; }} 3% {{ opacity: 1; }} 14% {{ transform: translateX(38px); opacity: 1; }} 16%, 100% {{ transform: translateX(38px); opacity: 0; }} }}
-.bar {{ transform-box: fill-box; transform-origin: bottom; animation: bar 4.5s cubic-bezier(.65,.05,.36,1) infinite; }}
-@keyframes bar {{ 0%, 100% {{ transform: scaleY(.35); }} 50% {{ transform: scaleY(1); }} }}
-.gauge {{ animation: gauge 4.5s cubic-bezier(.23,1,.32,1) infinite; }}
-@keyframes gauge {{ 0%, 60% {{ stroke-dashoffset: {arc:.1f}; }} 85%, 100% {{ stroke-dashoffset: {arc * .18:.1f}; }} }}
-.dot {{ animation: dot 4.5s ease-in-out infinite; }}
-@keyframes dot {{ 0%, 100% {{ opacity: .35; }} 70% {{ opacity: 1; }} }}
-{REDUCED}
-"""
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"
-  aria-label="Pipeline: 50 tiles per patient, tumour gate, frozen Phikon encoder, mean embedding and logistic probe, one MSI probability per patient">
-<title>Pipeline from tiles to a patient-level MSI probability</title>
-<defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#8d78bd"/><stop offset="1" stop-color="#ffcf5a"/></linearGradient></defs>
-<style>{style}</style>
-<rect width="{W}" height="{H}" rx="18" fill="{INK}"/>
-<text x="40" y="44" font-size="13" letter-spacing="2" fill="#8d78bd" font-family="{MONO}">BEST IMAGE-ONLY MODEL · wp4_phikon_tumgate</text>
-{''.join(boxes)}{''.join(arrows)}{''.join(parts)}
-</svg>
-"""
-
-
-def results():
-    # (label, AUROC, CI low, CI high, kind); from results/experiments.csv, except the organisers' CNN reference.
-    rows = [("Random", .50, None, None, "ref"),
-            ("Organisers' baseline (re-scored)", .5624, .4761, .6432, "ref"),
-            ("Organisers' GPU CNN (their reference)", .69, None, None, "ref"),
-            ("ResNet50 + site removal (LDA)", .7587, .6893, .8357, "ours"),
-            ("Phikon, mean embedding probe", .7836, .7191, .8636, "ours"),
-            ("Phikon on tumour tiles only", .8120, .7420, .8828, "best")]
-    W, H = 1280, 430
-    lx, x0, x1 = 40, 420, 1180  # label column; axis from AUROC 0.4 to 0.9
+def results(dark):
+    ink, muted, rule, mark = (("#f0f6fc", "#9198a1", "#3d444d", "#b392f0") if dark else
+                              ("#1f2328", "#59636e", "#d1d9e0", "#6f42c1"))
+    led = {r["name"]: r for r in csv.DictReader(open(ROOT / "results/experiments.csv"))}
+    rows = [("Organisers' baseline, re-scored", "baseline_rf_q75"), ("ResNet50 probe", "probe_resnet50"),
+            ("ResNet50 probe, site directions removed", "wp1_resnet50_lda"), ("Phikon probe", "probe_phikon"),
+            ("Phikon probe, tumour tiles only", "wp4_phikon_tumgate")]
+    W, top, step, x0, x1 = 900, 50, 42, 330, 800
+    bot = top + step * len(rows)
     sx = lambda v: x0 + (v - .4) / .5 * (x1 - x0)
-    top, step = 96, 50
     el = []
     for v in (.4, .5, .6, .7, .8, .9):
-        el.append(f'<line x1="{sx(v):.1f}" x2="{sx(v):.1f}" y1="{top - 18}" y2="{top + step * len(rows) - 14}" stroke="#2c2343"/>')
-        el.append(f'<text x="{sx(v):.1f}" y="{top + step * len(rows) + 8}" text-anchor="middle" font-size="13" fill="#8d82a6" font-family="{MONO}">{v:.1f}</text>')
-    col = {"ref": "#5a4d78", "ours": "#c2185b", "best": "url(#best)"}
-    for n, (lab, v, lo, hi, kind) in enumerate(rows):
-        y = top + n * step
-        el.append(f'<text x="{lx}" y="{y + 18}" font-size="16" fill="{"#fff" if kind != "ref" else "#b9a9d6"}" '
-                  f'font-weight="{700 if kind == "best" else 500}" font-family="{FONT}">{lab}</text>')
-        el.append(f'<rect class="b" style="animation-delay:{.15 + n * .12:.2f}s" x="{x0}" y="{y}" width="{sx(v) - x0:.1f}" height="26" rx="6" fill="{col[kind]}"/>')
-        if lo is not None:
-            el.append(f'<g class="ci" style="animation-delay:{.9 + n * .12:.2f}s" stroke="#fff" stroke-opacity=".75" stroke-width="2">'
-                      f'<line x1="{sx(lo):.1f}" x2="{sx(hi):.1f}" y1="{y + 13}" y2="{y + 13}"/>'
-                      f'<line x1="{sx(lo):.1f}" x2="{sx(lo):.1f}" y1="{y + 7}" y2="{y + 19}"/><line x1="{sx(hi):.1f}" x2="{sx(hi):.1f}" y1="{y + 7}" y2="{y + 19}"/></g>')
-        tx = max(sx(v), sx(hi) if hi else 0) + 12
-        el.append(f'<text class="ci" style="animation-delay:{.9 + n * .12:.2f}s" x="{tx:.1f}" y="{y + 19}" font-size="16" font-weight="800" fill="#fff" font-family="{MONO}">{v:.3f}</text>'.replace(f"{v:.3f}", f"{v:.2f}" if v in (.5, .69) else f"{v:.3f}"))
-    style = f"""
-.b {{ transform-box: fill-box; transform-origin: left; animation: grow 1.1s cubic-bezier(.23,1,.32,1) both; }}
-@keyframes grow {{ from {{ transform: scaleX(0); }} to {{ transform: scaleX(1); }} }}
-.ci {{ animation: fade .5s ease-out both; }}
-@keyframes fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
-{REDUCED}
-"""
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"
-  aria-label="Patient-level AUROC: random 0.50, organisers' baseline 0.562, organisers' CNN 0.69, ResNet50 with site removal 0.759, Phikon probe 0.784, Phikon on tumour tiles 0.812">
-<title>Patient-level AUROC, institution-grouped cross-validation</title>
-<defs><linearGradient id="best" x1="0" x2="1"><stop offset="0" stop-color="#c2185b"/><stop offset="1" stop-color="#ffb020"/></linearGradient></defs>
-<style>{style}</style>
-<rect width="{W}" height="{H}" rx="18" fill="{INK}"/>
-<text x="40" y="44" font-size="13" letter-spacing="2" fill="#8d78bd" font-family="{MONO}">PATIENT-LEVEL AUROC · INSTITUTION-GROUPED CV · 5 SEEDS · 95% CI</text>
-{''.join(el)}
-</svg>
-"""
+        el.append(f'<path d="M{sx(v):.1f} {top}V{bot}" stroke="{rule}"/>'
+                  f'<text x="{sx(v):.1f}" y="{bot + 22}" text-anchor="middle" font-size="14" fill="{muted}">{v:.1f}</text>')
+    for v, name in ((.5, "random"), (.69, "organisers' CNN")):
+        el.append(f'<path d="M{sx(v):.1f} {top - 8}V{bot}" stroke="{muted}" stroke-width="1.5" stroke-dasharray="4 4"/>'
+                  f'<text x="{sx(v):.1f}" y="{top - 16}" text-anchor="middle" font-size="14" fill="{muted}">{name}</text>')
+    for n, (lab, key) in enumerate(rows):
+        r, y = led[key], top + step * (n + .5)
+        v, lo, hi = (float(r[c]) for c in ("auroc", "ci_lo", "ci_hi"))
+        col = mark if n else muted
+        el.append(f'<text x="{x0 - 22}" y="{y + 5}" text-anchor="end" font-size="15" fill="{ink}">{lab}</text>'
+                  f'<path d="M{sx(lo):.1f} {y}H{sx(hi):.1f}" stroke="{col}" stroke-width="2"/>'
+                  f'<circle cx="{sx(v):.1f}" cy="{y}" r="5.5" fill="{col}"/>'
+                  f'<text x="{x1 + 22}" y="{y + 5}" font-size="15" fill="{ink}">{v:.3f}</text>')
+    el.append(f'<text x="{(x0 + x1) / 2}" y="{bot + 46}" text-anchor="middle" font-size="14" fill="{muted}">Patient-level AUROC, 95% CI</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {bot + 56}" width="{W}" height="{bot + 56}" '
+            f'font-family="{FONT}">{"".join(el)}</svg>\n')
 
 
 if __name__ == "__main__":
-    for name, make in [("hero", hero), ("pipeline", pipeline), ("results", results)]:
-        path = os.path.join(OUT, f"{name}.svg")
-        with open(path, "w") as fh:
-            fh.write(make())
-        print(f"{path}: {os.path.getsize(path) / 1024:.0f} KB")
+    args = [a for a in sys.argv[1:] if a != "--gate"]
+    if "--gate" in sys.argv:
+        run_gate(args[0])
+    out = {"results-light.svg": results(False), "results-dark.svg": results(True), "hero.svg": hero(args[0])}
+    still(args[0])
+    for name, svg in out.items():
+        (HERE / name).write_text(svg)
+        print(f"{name}: {len(svg) / 1024:.0f} KB")
