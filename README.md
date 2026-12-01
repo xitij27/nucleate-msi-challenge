@@ -32,16 +32,36 @@ The submission file for Model 2 comes from an ensemble of three encoders (Midnig
 
 ## Results
 
+Our best model scores **0.866** in cross-validation (95% CI 0.81–0.94). Repeating its selection inside nested cross-validation gives **0.817** (0.76–0.91), the fairer estimate. The organisers quote 0.69 for a GPU CNN.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/results-dark.svg">
-  <img src="assets/readme/results-light.svg" width="100%" alt="Patient-level AUROC with 95% CI. Organisers' baseline 0.562 (0.476 to 0.643); ResNet50 probe 0.734 (0.663 to 0.816); ResNet50 probe with site directions removed 0.759 (0.689 to 0.836); Phikon probe 0.784 (0.719 to 0.864); Phikon probe on tumour tiles 0.812 (0.742 to 0.883). References: random 0.50, organisers' CNN 0.69.">
+  <img src="assets/readme/results-light.svg" width="100%" alt="Patient-level AUROC with 95% CI. Shared harness: Organisers' baseline, re-scored 0.562 (0.48 to 0.64); ResNet50 0.734 (0.66 to 0.82); Phikon 0.784 (0.72 to 0.86); UNI 0.810 (0.73 to 0.89); Phikon, tumour tiles 0.812 (0.74 to 0.88); Phikon + colon/rectum prior 0.834 (0.77 to 0.90). GPU comparison: Organisers' baseline, re-scored 0.481 (0.38 to 0.57); ResNet50 0.680 (0.62 to 0.79); Model 1: StarDist features 0.772 (0.69 to 0.86); Phikon 2×, tumour tiles 0.819 (0.77 to 0.91); kaiko ViT-B/8, tumour tiles 0.836 (0.78 to 0.92); Midnight, tumour tiles 0.858 (0.80 to 0.93); Midnight + ComBat (site-corrected) 0.835 (0.77 to 0.91); Model 2: 3-encoder ensemble 0.866 (0.81 to 0.94); Model 2, with selection nested 0.817 (0.76 to 0.91). References: random 0.50, organisers' CNN 0.69.">
 </picture>
 
-Cross-validation grouped by institution, 5 seeds. The organisers' CNN is their own figure, not re-scored here. Every run is in [`results/experiments.csv`](results/experiments.csv).
+All scores are cross-validated on the 265 training patients (48 MSI), grouped by institution, 5 seeds. The test labels are held by the jury, so there is no test score here. The organisers' CNN is their own figure, not re-scored.
 
-- **These scores are optimistic.** About 30 configurations were compared on the same 265 patients, and 48 of those are positive. `wp4_phikon_tumgate` has the highest image-only score in this ledger.
-- **A separate pipeline** on the branch `luis-overnight-findings` scores 0.866 for its best ensemble. Choosing the model inside nested cross-validation brings that to 0.817, its own estimate of performance on new hospitals.
-- **Phikon still recognises institutions.** The sibling check flags it (`docs/RESULTS.md`, section 1), so test scores may be lower.
+- **The two panels are not one ranking.** They use different folds and tile filters, and the same models score 0.03–0.08 lower in the lower panel (`docs/REVIEW.md` on the branch `salim-brainstorm`, section 5.2).
+- **Hollow points.** The colon/rectum prior is not image-only. The nested score is for the whole selection among 98 candidates. The other scores were compared on the same patients, so the highest are optimistic.
+
+### Hospital leakage
+
+A model can learn which hospital a slide came from instead of learning about MSI. We measured this and tested several corrections.
+
+| Model | AUROC before → after | Hospital signal before → after |
+|---|---|---|
+| Midnight, tumour tiles + ComBat | 0.855 → 0.835 | 0.63 → **0.03** |
+| kaiko ViT-B/8, tumour tiles + ComBat | 0.836 → 0.830 | 0.70 → **0.02** |
+| Phikon 2×, tumour tiles + ComBat | 0.819 → 0.814 | 0.77 → **0.02** |
+| ResNet50 + LDA site removal | 0.734 → 0.759 | passes the sibling check before and after |
+| Phikon + LDA site removal | 0.784 → 0.758 | sibling shift −0.21 → −0.07 SD, still flagged |
+| Phikon, tumour tiles only | 0.784 → 0.812 | sibling shift −0.21 → −0.09 SD, still flagged |
+
+In the first three rows the hospital signal is the balanced accuracy of predicting the institution from the patient's embedding. The sibling check (`docs/BOUNDARIES.md`, B4) tests whether scores shift with the hospital.
+
+- **ComBat removes the signal from the embeddings** at a cost of 0.005–0.02 AUROC. It is fitted without labels on training and test patients together. It also removes the colon/rectum difference, and it has not been through the sibling check.
+- **The submission file for Model 2 does not use it.** The selection rule kept the uncorrected ensemble (0.866, hospital signal 0.77), because no corrected model came within 0.02 of the best score.
+- **UNI** has a sibling shift of −0.05 SD at 0.810. That meets the team's candidate rule, although the check still flags it.
 
 ## Start here
 

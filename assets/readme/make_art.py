@@ -267,32 +267,36 @@ def still(tif):
 
 
 def results(dark):
+    """Two panels: the two pipelines use different folds, so their scores must not be ranked together. results.csv holds
+    the plotted rows, copied from each branch's own ledger (columns: branch, name)."""
     ink, muted, rule, mark = (("#f0f6fc", "#9198a1", "#3d444d", "#b392f0") if dark else
                               ("#1f2328", "#59636e", "#d1d9e0", "#6f42c1"))
-    led = {r["name"]: r for r in csv.DictReader(open(ROOT / "results/experiments.csv"))}
-    rows = [("Organisers' baseline, re-scored", "baseline_rf_q75"), ("ResNet50 probe", "probe_resnet50"),
-            ("ResNet50 probe, site directions removed", "wp1_resnet50_lda"), ("Phikon probe", "probe_phikon"),
-            ("Phikon probe, tumour tiles only", "wp4_phikon_tumgate")]
-    W, top, step, x0, x1 = 900, 50, 42, 330, 800
-    bot = top + step * len(rows)
-    sx = lambda v: x0 + (v - .4) / .5 * (x1 - x0)
-    el = []
-    for v in (.4, .5, .6, .7, .8, .9):
-        el.append(f'<path d="M{sx(v):.1f} {top}V{bot}" stroke="{rule}"/>'
-                  f'<text x="{sx(v):.1f}" y="{bot + 22}" text-anchor="middle" font-size="14" fill="{muted}">{v:.1f}</text>')
-    for v, name in ((.5, "random"), (.69, "organisers' CNN")):
-        el.append(f'<path d="M{sx(v):.1f} {top - 8}V{bot}" stroke="{muted}" stroke-width="1.5" stroke-dasharray="4 4"/>'
-                  f'<text x="{sx(v):.1f}" y="{top - 16}" text-anchor="middle" font-size="14" fill="{muted}">{name}</text>')
-    for n, (lab, key) in enumerate(rows):
-        r, y = led[key], top + step * (n + .5)
-        v, lo, hi = (float(r[c]) for c in ("auroc", "ci_lo", "ci_hi"))
-        col = mark if n else muted
-        el.append(f'<text x="{x0 - 22}" y="{y + 5}" text-anchor="end" font-size="15" fill="{ink}">{lab}</text>'
-                  f'<path d="M{sx(lo):.1f} {y}H{sx(hi):.1f}" stroke="{col}" stroke-width="2"/>'
-                  f'<circle cx="{sx(v):.1f}" cy="{y}" r="5.5" fill="{col}"/>'
-                  f'<text x="{x1 + 22}" y="{y + 5}" font-size="15" fill="{ink}">{v:.3f}</text>')
-    el.append(f'<text x="{(x0 + x1) / 2}" y="{bot + 46}" text-anchor="middle" font-size="14" fill="{muted}">Patient-level AUROC, 95% CI</text>')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {bot + 56}" width="{W}" height="{bot + 56}" '
+    rows = list(csv.DictReader(open(HERE / "results.csv")))
+    titles = {"harness": "Shared harness (main, miguel)", "cluster": "GPU comparison (luis-overnight-findings)"}
+    width, step, x0, x1 = 900, 34, 330, 800
+    sx = lambda v: x0 + (v - .35) / .6 * (x1 - x0)
+    el, y = [], 0
+    for panel, title in titles.items():
+        part = [r for r in rows if r["panel"] == panel]
+        top, bot = y + 70, y + 70 + step * len(part)
+        el.append(f'<text x="12" y="{y + 26}" font-size="17" font-weight="600" fill="{ink}">{title}</text>')
+        for v in (.4, .5, .6, .7, .8, .9):
+            el.append(f'<path d="M{sx(v):.1f} {top}V{bot}" stroke="{rule}"/>'
+                      f'<text x="{sx(v):.1f}" y="{bot + 20}" text-anchor="middle" font-size="14" fill="{muted}">{v:.1f}</text>')
+        for v, name in ((.5, "random"), (.69, "organisers' CNN")):
+            el.append(f'<path d="M{sx(v):.1f} {top - 6}V{bot}" stroke="{muted}" stroke-width="1.5" stroke-dasharray="4 4"/>'
+                      f'<text x="{sx(v):.1f}" y="{top - 12}" text-anchor="middle" font-size="14" fill="{muted}">{name}</text>')
+        for n, r in enumerate(part):
+            v, lo, hi, cy, k = float(r["auroc"]), float(r["ci_lo"]), float(r["ci_hi"]), top + step * (n + .5), r["kind"]
+            col, bold = muted if k == "ref" else mark, "600" if k in ("best", "nested") else "400"
+            el.append(f'<text x="{x0 - 22}" y="{cy + 5}" text-anchor="end" font-size="15" font-weight="{bold}" fill="{ink}">{r["label"]}</text>'
+                      f'<path d="M{sx(lo):.1f} {cy}H{sx(hi):.1f}" stroke="{col}" stroke-width="2"/>'
+                      f'<circle cx="{sx(v):.1f}" cy="{cy}" r="5.5" fill="{"none" if k in ("notimage", "nested") else col}" stroke="{col}" stroke-width="2"'
+                      f'{" style=" + chr(34) + "fill:" + ("#0d1117" if dark else "#fff") + chr(34) if k in ("notimage", "nested") else ""}/>'
+                      f'<text x="{x1 + 22}" y="{cy + 5}" font-size="15" font-weight="{bold}" fill="{ink}">{v:.3f}</text>')
+        y = bot + 34
+    el.append(f'<text x="{(x0 + x1) / 2}" y="{y + 10}" text-anchor="middle" font-size="14" fill="{muted}">Patient-level AUROC, 95% CI</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {y + 22}" width="{width}" height="{y + 22}" '
             f'font-family="{FONT}">{"".join(el)}</svg>\n')
 
 
