@@ -1,6 +1,6 @@
 # MSI from routine H&E
 
-[**Kshitij Parashar**](https://github.com/xitij27) · [**Luis Heinzlmeier**](https://github.com/LuisHeinzlmeier) · [**Miguel Mioskowski**](https://github.com/migge898) · **Salim** · [**Lea Badura**](https://github.com/lea0336) · [**Venu Gudipati**](https://github.com/Venugudipati)
+[**Kshitij Parashar**](https://github.com/xitij27) · [**Luis Heinzlmeier**](https://github.com/LuisHeinzlmeier) · [**Miguel Mioskowski**](https://github.com/migge898) · **Salim Bolahrir** · [**Lea Badura**](https://github.com/lea0336) · [**Venu Gudipati**](https://github.com/Venugudipati)
 
 Predicting microsatellite instability in colorectal cancer from at most 50 H&E tiles per patient. Imaging Track, Nucleate × LAB³ Bio-Hackathon Mainz 2026.
 
