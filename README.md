@@ -10,8 +10,8 @@ Predicting microsatellite instability in colorectal cancer from at most 50 H&E t
     <td align="center" width="16.6%"><h3>Luis<br>Heinzlmeier</h3><a href="https://github.com/LuisHeinzlmeier">@LuisHeinzlmeier</a></td>
     <td align="center" width="16.6%"><h3>Miguel<br>Mioskowski</h3><a href="https://github.com/migge898">@migge898</a></td>
     <td align="center" width="16.6%"><h3>Salim<br>&nbsp;</h3>&nbsp;</td>
-    <td align="center" width="16.6%"><h3>Lea<br>Badura</h3>&nbsp;</td>
-    <td align="center" width="16.6%"><h3>Venu<br>Gudipati</h3>&nbsp;</td>
+    <td align="center" width="16.6%"><h3>Lea<br>Badura</h3><a href="https://github.com/lea0336">@lea0336</a></td>
+    <td align="center" width="16.6%"><h3>Venu<br>Gudipati</h3><a href="https://github.com/Venugudipati">@Venugudipati</a></td>
   </tr>
 </table>
 
