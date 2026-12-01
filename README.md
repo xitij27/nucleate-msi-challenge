@@ -1,15 +1,15 @@
+# MSI from routine H&E
+
+**Team:** Kshitij Parashar · Luis Heinzlmeier · Miguel Mioskowski · Salim · Lea Badura · Venu Gudipati
+
+Predicting microsatellite instability in colorectal cancer from at most 50 H&E tiles per patient. Imaging Track, Nucleate × LAB³ Bio-Hackathon Mainz 2026.
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/readme/hero-still.jpg">
   <img src="assets/readme/hero.svg" width="100%" alt="The pipeline on one H&E field. The tumour gate scores 36 tiles and keeps 20. Model 1: on one tile StarDist outlines 132 nuclei, 51 are called lymphocytes, the epithelium is outlined, and features go to an elastic net. Model 2: the kept tiles become Phikon embeddings, their mean goes to a logistic regression, and the score is 0.34.">
 </picture>
 
 <sub>Real model output on a public slide with selected views (<a href="docs/SUMMARY.md#about-the-animation">details</a>). Tissue: <a href="https://doi.org/10.5281/zenodo.53169">Kather et al. 2016</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cropped and annotated. Not challenge data.</sub>
-
-# MSI from routine H&E
-
-**Team:** Kshitij Parashar · Luis Heinzlmeier · Miguel Mioskowski · Salim · Lea Badura · Venu Gudipati
-
-Predicting microsatellite instability in colorectal cancer from at most 50 H&E tiles per patient. Imaging Track, Nucleate × LAB³ Bio-Hackathon Mainz 2026.
 
 ## How it works
 
