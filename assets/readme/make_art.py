@@ -168,7 +168,7 @@ def hero(tif):
     for q, (a, b) in enumerate(rows):
         feats.append(f'<text x="{fx + 16}" y="{fy + 34 + q * 34}" font-size="18" fill="{INK}">{a}</text>'
                      f'<text x="{fx + fw - 16}" y="{fy + 34 + q * 34}" font-size="18" font-weight="600" text-anchor="end" fill="{INK}">{b}</text>')
-    feats.append(f'<text x="{fx + 16}" y="{fy + 40 + len(rows) * 34}" font-size="16" fill="{MUTED}">4 of the 116 features</text></g>')
+    feats.append(f'<text x="{fx + 16}" y="{fy + 40 + len(rows) * 34}" font-size="16" fill="{MUTED}">This tile. The 116 features summarise all tiles.</text></g>')
 
     # Encoder panel: the kept tiles leave the slide, become embeddings, then their mean, then one score.
     panel = css.add([(0, "opacity:0"), (PANEL, "opacity:0"), (PANEL + .8, "opacity:1"), (END, "opacity:1", OUT), (END + .7, "opacity:0"), (LOOP, "opacity:0")])
